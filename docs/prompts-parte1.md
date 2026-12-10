@@ -1,37 +1,47 @@
-# Prompts de la Parte 1 (paso 1.3) — Refuerza con Claude Code
+# Prompts por sprint — Refuerza con Claude Code
 
 Cómo usar cada prompt:
-1. `/clear` (sesión limpia) al empezar cada módulo.
+1. `/clear` (sesión limpia) al empezar cada tarea.
 2. `Shift+Tab` hasta **plan mode** → pegar el prompt → leer el plan.
-3. Si el plan está mal, corrígelo con la opción **3** (y **anótalo en docs/prompts-log.md**).
+3. Si el plan está mal: opción **3** para corregirlo (y **anótalo en docs/prompts-log.md**).
 4. Si está bien: opción **2. Yes, manually approve edits** (nunca la 1, auto mode).
 5. Verifica (`npm test`, `npm run build`, `npm audit --audit-level=high`), lee el diff y pide el commit.
 
-Alcance: el Proyecto Integrador pide un incremento **pequeño**. Estos módulos construyen el
-**Sprint 1 = HU-01 (login), HU-02 (practicar con retroalimentación) y HU-03 (panel de refuerzo)**.
-Crear ejercicios, crear estudiantes y la dificultad adaptativa quedan para el Sprint 2 / Parte 2.
+**Por qué este orden:** el Proyecto Integrador pide un **Sprint 0** (repo, arquitectura base,
+pipeline y entorno de despliegue) y un **Sprint 1** con un incremento pequeño **coherente con
+las historias priorizadas**. Por eso:
+- Sprint 0 = la base técnica, que no depende de las entrevistas.
+- Sprint 1 = una historia de usuario a la vez, de punta a punta (modelo → servicio → ruta →
+  pantalla → tests), cada una en su rama con pull request.
+- Dentro de cada historia se sigue trabajando **un prompt por capa** (taller: "módulo por módulo").
 
-| Módulo | Estado |
+## Estado
+
+| Sprint 0 — preparación (sin entrevistas) | Estado |
 |---|---|
-| M0 Esqueleto + actualización de vite/vitest | ✅ hecho (commits `aa07b35`, `0fab179`) |
-| M0b Renombrar LabReserva → Refuerza | ⏳ siguiente |
-| M1 a M9 | pendientes |
+| M0 Esqueleto + actualización vite/vitest | ✅ `aa07b35`, `0fab179` |
+| M0b Renombrar LabReserva → Refuerza | ✅ `e1abc7e` |
+| S0-1 Base de datos + semilla ficticia | ⏳ |
+| S0-2 Utilidades (constantes, errores, validadores) | |
+| S0-3 Middleware + `/health` real | |
+| S0-4 Repo en GitHub | |
+| S0-5 Pipeline CI (tests, ESLint, `npm audit`, Semgrep) | |
+| S0-6 Despliegue automático del esqueleto | |
+| S0-7 Arquitectura C4 + tablero con el backlog | |
+
+| Sprint 1 — incremento (después de las entrevistas) | Rama |
+|---|---|
+| HU-01 Iniciar sesión | `feature/hu-01-login` |
+| HU-02 Practicar con retroalimentación inmediata | `feature/hu-02-practica` |
+| HU-03 Ver quién necesita refuerzo | `feature/hu-03-panel-refuerzo` |
+
+Sprint 2 / Parte 2 del taller: HU-04 dificultad adaptativa con `/tdd`, seguridad (`/audit-sec`), HU-05, HU-06.
 
 ---
 
-## M0b — Renombrar el proyecto en el código
-```
-[ROL] Actúa como ingeniero full-stack senior.
-[CONTEXTO] El equipo cambió el dominio del proyecto: ya no es LabReserva (reservas de laboratorio) sino Refuerza (práctica personalizada para colegios de secundaria). Lee @AGENTS.md, @docs/dominio.md y @docs/api.md, que ya están actualizados.
-[TAREA ATÓMICA] Propón los cambios para reemplazar toda referencia a LabReserva/labreserva en el código del esqueleto (package.json de backend y frontend, nombre del archivo de base de datos en config.js y .env.example, index.html, HomeView.vue) y en .claude/commands/audit-sec.md (los campos a revisar por XSS ahora son statement, explanation, options y displayName; los riesgos clave son IDOR entre cursos y filtrar correctOption antes de responder).
-[RESTRICCIONES]
-- Plan mode: no edites todavía.
-- No cambies versiones de dependencias. Regenera los package-lock.json solo con npm install si cambia el name.
-- No toques docs/ (ya está actualizado).
-[VERIFICACIÓN] Lista cada archivo y línea a cambiar. Al final, `grep -ri labreserva --exclude-dir=node_modules --exclude-dir=.git --exclude-dir=dist .` no debe devolver nada fuera de docs/prompts-log.md y docs/RESUMEN-AVANCE.md, y npm test y npm run build deben pasar.
-```
+# SPRINT 0
 
-## M1 — Base de datos (`backend/src/db/`)
+## S0-1 — Base de datos (`backend/src/db/`)
 ```
 [ROL] Actúa como ingeniero backend senior en Node.js + better-sqlite3.
 [CONTEXTO] Revisa @docs/dominio.md (secciones 3, 4 y 9) respetando las reglas de AGENTS.md.
@@ -43,8 +53,9 @@ Crear ejercicios, crear estudiantes y la dificultad adaptativa quedan para el Sp
 - Instala better-sqlite3 y bcryptjs en versiones que compilen con mi Node 26 y pasen npm audit --audit-level=high.
 [VERIFICACIÓN] Muestra el SQL de las migraciones y los tests que escribirías: tablas creadas, semilla idempotente, CHECK que rechaza un role inválido y UNIQUE que rechaza un segundo intento del mismo ejercicio en una sesión.
 ```
+Commit: `feat(db): migraciones y semilla ficticia (S0-1)`
 
-## M2 — Utilidades (`backend/src/utils/`)
+## S0-2 — Utilidades (`backend/src/utils/`)
 ```
 [ROL] Actúa como ingeniero backend senior.
 [CONTEXTO] Revisa @docs/dominio.md (secciones 4 y 5) y @docs/api.md (formato de error) respetando AGENTS.md.
@@ -52,96 +63,176 @@ Crear ejercicios, crear estudiantes y la dificultad adaptativa quedan para el Sp
 [RESTRICCIONES]
 - Plan mode. Funciones puras: sin Express, sin base de datos.
 - Ningún número suelto: todo sale de constants.js.
-- No implementes todavía la adaptación de nivel por rachas (RN-07): se hará con /tdd en la Parte 2.
+- No implementes la adaptación de nivel por rachas (RN-07): se hará con /tdd en la Parte 2.
 [VERIFICACIÓN] Lista las pruebas unitarias con límites exactos: chosenOption -1, 0, 3 y 4; enunciado de 9, 10, 500 y 501 caracteres; opciones repetidas; 6/10 = 60 % NO necesita refuerzo y 5/10 = 50 % SÍ; nivel 0 → 1 y nivel 4 → 3.
 ```
+Commit: `feat(utils): constantes, errores y validadores (S0-2)`
 
-## M3 — Modelos (`backend/src/models/`)
-```
-[ROL] Actúa como ingeniero backend senior en better-sqlite3.
-[CONTEXTO] Revisa @docs/dominio.md §3 y @docs/api.md (objetos User, Question, Session) respetando AGENTS.md.
-[TAREA ATÓMICA] Propón user.model.js, course.model.js, topic.model.js, exercise.model.js, session.model.js y attempt.model.js con las consultas que necesitan HU-01, HU-02 y HU-03: buscar usuario por email o username, temas con su número de publicados, elegir un ejercicio publicado no usado en la sesión por tema y nivel, crear y actualizar sesión, registrar intento, última sesión completada por estudiante y tema, progreso de un curso por tema.
-[RESTRICCIONES]
-- Plan mode.
-- Solo SQL parametrizado con `?`. Nunca concatenar strings en SQL.
-- Sin reglas de negocio: el modelo no decide si algo está permitido.
-- El mapeo snake_case → camelCase vive aquí. user.model nunca devuelve password_hash salvo en la función que usa el login. Ninguna función que sirva a estudiantes devuelve correct_option ni explanation.
-[VERIFICACIÓN] Lista funciones con su firma y qué devuelven, y cómo probarías la consulta del progreso del curso.
-```
-
-## M4 — Servicio de autenticación (`services/auth.service.js`)
-```
-[ROL] Actúa como ingeniero backend senior en Node.js, bcryptjs y jsonwebtoken.
-[CONTEXTO] Revisa @docs/dominio.md (§2, HU-01) y @docs/api.md (sección Autenticación) respetando AGENTS.md.
-[TAREA ATÓMICA] Propón services/auth.service.js con login (email para teacher o username para student) y getMe.
-[RESTRICCIONES]
-- Plan mode. Cero req/res de Express.
-- No existe registro público (RN-01): no crees register.
-- login devuelve el mismo error para usuario inexistente y contraseña incorrecta.
-- El JWT solo lleva sub y role; expiración desde config.
-- Lanza los errores de utils/errors.js.
-[VERIFICACIÓN] Lista los tests unitarios: login de teacher por email, login de student por username, contraseña incorrecta y usuario inexistente con el mismo mensaje, el usuario devuelto no trae passwordHash.
-```
-
-## M5 — Servicios de práctica y progreso (`services/`)
-```
-[ROL] Actúa como ingeniero backend senior en Node.js + Express + better-sqlite3.
-[CONTEXTO] Revisa @docs/dominio.md (RN-04 a RN-09, HU-02, HU-03) y @docs/api.md respetando las reglas de AGENTS.md.
-[TAREA ATÓMICA] Propón el diseño de backend/src/services/topic.service.js, practice.service.js (iniciar sesión, siguiente pregunta, responder, completar) y progress.service.js (mis cursos y progreso de un curso por tema).
-[RESTRICCIONES]
-- No modifiques archivos todavía (estamos en plan mode).
-- Cero dependencias de Express (req/res) en services/.
-- Maneja explícitamente los casos borde: tema con menos de 5 publicados, segunda sesión en curso del mismo tema, pedir /next con pregunta pendiente (devuelve la misma), responder un exerciseId que no es el pendiente, responder dos veces, sesión completada, sin ejercicios disponibles en el nivel.
-- El nivel se mantiene fijo durante la sesión: la adaptación (RN-07) se hará con /tdd en la Parte 2. Deja un único punto de extensión claro para ella.
-- Anti-IDOR (RN-09): un student solo su sesión; un teacher solo cursos propios.
-[VERIFICACIÓN] Lista los archivos, las firmas, el orden de las validaciones y las pruebas unitarias que debemos escribir.
-```
-
-## M6 — Middleware (`backend/src/middleware/`)
+## S0-3 — Middleware y `/health`
 ```
 [ROL] Actúa como ingeniero backend senior en Express y JWT.
-[CONTEXTO] Revisa @docs/api.md (Convenciones: autenticación, formato de error y códigos) respetando AGENTS.md. Puedes mirar ../medapp/backend/src/middleware como referencia.
-[TAREA ATÓMICA] Propón middleware/auth.js (authenticate: valida Bearer JWT y deja req.user = { id, role }; authorize(...roles)) y middleware/error.js (notFound y errorHandler que traduzca las clases de utils/errors.js al formato { error, details? }).
+[CONTEXTO] Revisa @docs/api.md (Convenciones y sección Salud) respetando AGENTS.md. Puedes mirar ../medapp/backend/src/middleware como referencia.
+[TAREA ATÓMICA] Propón middleware/auth.js (authenticate: valida Bearer JWT y deja req.user = { id, role }; authorize(...roles)), middleware/error.js (notFound y errorHandler que traduzca las clases de utils/errors.js al formato { error, details? }) y el montaje en app.js de GET /api/health, que haga un SELECT 1 real a SQLite y responda 503 si falla. Añade helmet y cors limitado a FRONTEND_URL.
 [RESTRICCIONES]
 - Plan mode.
 - Token ausente, manipulado o expirado → 401. Rol incorrecto → 403.
-- errorHandler nunca devuelve stack ni mensajes de SQLite; un error desconocido → 500 genérico. No registrar en logs el body de las peticiones (puede traer respuestas o contraseñas).
-[VERIFICACIÓN] Lista los tests (sin token, token manipulado, token expirado, rol incorrecto, error desconocido → 500).
+- errorHandler nunca devuelve stack ni mensajes de SQLite; un error desconocido → 500 genérico.
+- No registrar en logs el body de las peticiones (puede traer respuestas o contraseñas).
+[VERIFICACIÓN] Lista los tests: sin token, token manipulado, token expirado, rol incorrecto, error desconocido → 500, /health 200 con BD y 503 si la BD falla.
 ```
+Commit: `feat(middleware): auth, roles, errores y health (S0-3)`
 
-## M7 — Controladores, rutas y `app.js`
+## S0-4 — Repo en GitHub (manual, fuera de Claude)
+1. En github.com → **New repository** → nombre `refuerza`, **privado**, sin README ni .gitignore.
+2. En la terminal:
+   ```bash
+   cd ~/Desktop/refuerza
+   git remote add origin https://github.com/<tu-usuario>/refuerza.git
+   git push -u origin main
+   ```
+3. Settings → Collaborators: invitar a todos los integrantes del equipo.
+4. (Recomendado) Settings → Branches → proteger `main`: exigir pull request y que el CI pase.
+
+Desde aquí: **cada tarea en su rama** (`git switch -c ...`) → push → pull request → CI en verde → merge.
+
+## S0-5 — Pipeline CI
 ```
-[ROL] Actúa como ingeniero backend senior en Express.
-[CONTEXTO] Revisa @docs/api.md (rutas de Sprint 1: health, auth, topics, practice-sessions, courses) respetando AGENTS.md.
-[TAREA ATÓMICA] Propón controllers/ y routes/ para esas rutas y el montaje en app.js, incluido GET /api/health que haga un SELECT 1 a SQLite y responda 503 si falla.
+[ROL] Actúa como ingeniero DevOps senior en GitHub Actions.
+[CONTEXTO] Revisa @AGENTS.md (Stack, Dependencias y Comandos de Verificación). Puedes mirar ../medapp/.github/workflows/ci.yml como referencia.
+[TAREA ATÓMICA] Propón: (1) ESLint mínimo en backend (CommonJS) y frontend (Vue 3) con script "lint"; (2) .github/workflows/ci.yml que en cada push y pull request ejecute, para backend y frontend: npm ci, npm run lint, npm test, npm audit --audit-level=high y, en frontend, npm run build; (3) un job de Semgrep (SAST) con reglas de JavaScript y seguridad.
 [RESTRICCIONES]
 - Plan mode.
-- Los controllers solo leen req, llaman al service y responden. Sin SQL ni reglas de negocio.
-- Cada ruta con el authorize() del rol que indica api.md. No implementes las rutas marcadas Sprint 2.
-- Respuestas exactamente con la forma de api.md (por ejemplo { question: ... }).
-[VERIFICACIÓN] Lista los tests de integración con Supertest y DB :memory:, al menos uno por código de estado de cada endpoint (200/201, 400, 401, 403, 404, 409). Incluye: GET /next nunca trae correctOption; un student no ve la sesión de otro; un teacher no ve el progreso de un curso ajeno.
+- Node fijado según AGENTS.md (22.22.2+ o 24.15+), con caché de npm.
+- Ningún secreto en el YAML. Permisos mínimos (permissions: contents: read).
+- El pipeline debe fallar si falla cualquier paso.
+[VERIFICACIÓN] Explica cada job y cada paso (lo vamos a defender oralmente) y cómo lo probamos: rama nueva, push y pull request.
+```
+Rama: `chore/ci` → PR → este PR es buen candidato para la **revisión de código con IA**.
+
+## S0-6 — Despliegue automático del esqueleto
+```
+[ROL] Actúa como ingeniero DevOps senior.
+[CONTEXTO] Revisa @AGENTS.md y @docs/api.md (sección Salud). El backend usa SQLite y el frontend es Vue + Vite. Necesitamos desplegar automáticamente en un entorno gratuito y accesible (Render, Railway, Fly.io u otro) cada vez que main pase el CI.
+[TAREA ATÓMICA] Propón 2 opciones de despliegue, con pros y contras (costo, persistencia de SQLite, dificultad, cómo se dispara desde el CI). Después de que elijamos una, propón los archivos necesarios (Dockerfile o configuración del proveedor, job de deploy en GitHub Actions que corra solo si el CI pasa) y las variables de entorno.
+[RESTRICCIONES]
+- Plan mode. No crees archivos hasta que elijamos.
+- JWT_SECRET y demás secretos solo como secretos del proveedor o de GitHub, nunca en el repo.
+- La base de datos desplegada solo con la semilla ficticia.
+[VERIFICACIÓN] Indica cómo comprobamos el despliegue: URL pública, GET /api/health = 200 y captura de la ejecución del pipeline.
+```
+Rama: `chore/deploy` → PR.
+
+## S0-7 — Arquitectura C4 y tablero
+```
+[ROL] Actúa como arquitecto de software.
+[CONTEXTO] Revisa @AGENTS.md, @docs/dominio.md y @docs/api.md.
+[TAREA ATÓMICA] Propón docs/arquitectura.md con: diagrama C4 nivel 1 (contexto: docente, estudiante, Refuerza), nivel 2 (contenedores: SPA Vue, API Express, SQLite, pipeline y plataforma de despliegue) y nivel 3 (componentes del backend por capas), en Mermaid, más una tabla de controles de seguridad aplicados y planificados (RNF-01, RNF-02).
+[RESTRICCIONES]
+- Plan mode. Solo documentación.
+- No inventes tecnologías que no usamos.
+[VERIFICACIÓN] Explica cada diagrama en 2–3 líneas para la defensa.
+```
+Tablero: crear un **GitHub Project** (tablero) con columnas *Backlog / Sprint 0 / Sprint 1 / En progreso / Hecho*,
+una tarjeta (issue) por HU-01..HU-08 con sus criterios de aceptación de `dominio.md` §7, y las tareas S0-x.
+Capturas al inicio y al final de cada sprint.
+
+---
+
+# SPRINT 1 (después de las entrevistas)
+
+Antes de empezar: ajustar `docs/dominio.md` (HU, constantes, RNF) con lo aprendido en las
+entrevistas y commitearlo.
+
+Para cada historia:
+```bash
+git switch main && git pull
+git switch -c feature/hu-0X-nombre
+# ...prompts de la historia, un commit por prompt...
+git push -u origin feature/hu-0X-nombre      # luego abrir el pull request en GitHub
 ```
 
-## M8 — Frontend: cliente API y stores
+## HU-01 Iniciar sesión — `feature/hu-01-login`
+
+**HU-01a Backend**
 ```
-[ROL] Actúa como ingeniero frontend senior en Vue 3 + Pinia + Axios.
-[CONTEXTO] Revisa @docs/api.md respetando AGENTS.md. Puedes mirar ../medapp/frontend/src/services/api.js y stores/ como referencia.
-[TAREA ATÓMICA] Propón frontend/src/services/api.js (interceptor de token y manejo de 401 que limpie TODA la sesión) y los stores Pinia auth, practice (sesión actual, pregunta, última retroalimentación, resumen) y teacher (cursos y progreso).
+[ROL] Actúa como ingeniero backend senior en Node.js, bcryptjs y jsonwebtoken.
+[CONTEXTO] Revisa @docs/dominio.md (§2, HU-01, RN-01) y @docs/api.md (Autenticación) respetando AGENTS.md.
+[TAREA ATÓMICA] Propón models/user.model.js (buscar por email o username), services/auth.service.js (login y getMe), controllers y routes de /api/auth.
 [RESTRICCIONES]
-- Plan mode. Sin vistas todavía.
-- Los nombres de campos son los de api.md (camelCase).
-- Peticiones pequeñas: nada de precargar todas las preguntas (conectividad limitada, RNF-03).
-[VERIFICACIÓN] Lista los tests de los stores y de api.js.
+- Plan mode. Respeta las capas. No existe registro público.
+- Mismo error para usuario inexistente y contraseña incorrecta. El JWT solo lleva sub y role.
+- Nunca devolver passwordHash.
+[VERIFICACIÓN] Tests unitarios del servicio y de integración (Supertest) de 200, 400 y 401, y /auth/me con y sin token.
 ```
 
-## M9 — Frontend: router y vistas
+**HU-01b Frontend**
 ```
-[ROL] Actúa como ingeniero frontend senior en Vue 3 con foco en accesibilidad.
-[CONTEXTO] Revisa @docs/dominio.md (HU-01, HU-02, HU-03 y RNF-03, RNF-04) y @docs/api.md respetando AGENTS.md.
-[TAREA ATÓMICA] Propón el router (rutas protegidas por rol) y las vistas: Login; Estudiante: lista de temas, pantalla de práctica (pregunta, 4 opciones, retroalimentación con la explicación, botón "Siguiente") y resumen final; Docente: elegir curso y tema, tabla de estudiantes con su estado (necesita refuerzo primero).
+[ROL] Actúa como ingeniero frontend senior en Vue 3 + Pinia con foco en accesibilidad.
+[CONTEXTO] Revisa @docs/api.md (Autenticación) y @docs/dominio.md (HU-01, RNF-03, RNF-04). Puedes mirar ../medapp/frontend/src/services/api.js y stores/ como referencia.
+[TAREA ATÓMICA] Propón services/api.js (interceptor de token; un 401 limpia TODA la sesión), store auth, vista Login y guardas del router por rol (teacher → panel docente, student → temas).
 [RESTRICCIONES]
-- Plan mode. Componentes pequeños; la lógica de llamadas va en stores, no en las vistas.
-- Mobile-first, texto ≥ 16 px, botones grandes, contraste AA, navegable con teclado; sin librerías de UI pesadas.
-- Nunca usar v-html con datos del servidor.
-[VERIFICACIÓN] Lista componentes, rutas y tests (router por rol, componente de pregunta que muestra la retroalimentación después de responder).
+- Plan mode. Mobile-first, texto ≥ 16 px, botones grandes, contraste AA, navegable con teclado. Sin librerías de UI pesadas. Nunca v-html.
+[VERIFICACIÓN] Tests del store y del router por rol.
 ```
+
+## HU-02 Practicar con retroalimentación — `feature/hu-02-practica`
+
+**HU-02a Modelos y servicio**
+```
+[ROL] Actúa como ingeniero backend senior en Node.js + better-sqlite3.
+[CONTEXTO] Revisa @docs/dominio.md (RN-04, RN-05, RN-06, RN-08, RN-09, HU-02) y @docs/api.md (Práctica) respetando AGENTS.md.
+[TAREA ATÓMICA] Propón topic.model.js, exercise.model.js, session.model.js, attempt.model.js y services/topic.service.js y practice.service.js (iniciar sesión, siguiente pregunta, responder, completar).
+[RESTRICCIONES]
+- Plan mode. SQL parametrizado solo en models; sin req/res en services.
+- Ninguna función que sirva al estudiante devuelve correct_option ni explanation antes de responder.
+- Casos borde explícitos: tema con menos de 5 publicados, segunda sesión en curso del mismo tema, /next con pregunta pendiente (devuelve la misma), responder un exerciseId que no es el pendiente, responder dos veces, sesión completada, sin ejercicios en el nivel.
+- El nivel queda fijo: la adaptación (RN-07) se hará con /tdd. Deja un único punto de extensión para ella.
+[VERIFICACIÓN] Lista las firmas y las pruebas unitarias de cada caso borde.
+```
+
+**HU-02b Rutas**
+```
+[ROL] Actúa como ingeniero backend senior en Express.
+[CONTEXTO] Revisa @docs/api.md (Temas y Práctica) respetando AGENTS.md.
+[TAREA ATÓMICA] Propón controllers y routes de /api/topics y /api/practice-sessions.
+[RESTRICCIONES]
+- Plan mode. Controllers sin SQL ni reglas. authorize('student') donde corresponda.
+- Respuestas exactamente con la forma de api.md.
+[VERIFICACIÓN] Tests de integración con Supertest: cada código de estado de la tabla de api.md; GET /next nunca trae correctOption; un estudiante no puede ver ni responder la sesión de otro.
+```
+
+**HU-02c Pantallas**
+```
+[ROL] Actúa como ingeniero frontend senior en Vue 3 con foco en accesibilidad y conexiones lentas.
+[CONTEXTO] Revisa @docs/dominio.md (HU-02, RNF-03, RNF-04) y @docs/api.md (Práctica).
+[TAREA ATÓMICA] Propón el store practice y las vistas: lista de temas, pantalla de práctica (pregunta, 4 opciones, retroalimentación con la explicación, botón "Siguiente") y resumen final.
+[RESTRICCIONES]
+- Plan mode. Una petición por pregunta, nada de precargar. Estados de carga y de error visibles. Nunca v-html.
+[VERIFICACIÓN] Tests: el componente de pregunta muestra la retroalimentación solo después de responder; el resumen muestra aciertos y porcentaje.
+```
+
+## HU-03 Ver quién necesita refuerzo — `feature/hu-03-panel-refuerzo`
+
+**HU-03a Backend**
+```
+[ROL] Actúa como ingeniero backend senior.
+[CONTEXTO] Revisa @docs/dominio.md (RN-08, RN-09, HU-03) y @docs/api.md (Panel del docente) respetando AGENTS.md.
+[TAREA ATÓMICA] Propón course.model.js, la consulta de progreso por curso y tema, services/progress.service.js, y controllers y routes de /api/courses/mine y /api/courses/:id/progress.
+[RESTRICCIONES]
+- Plan mode. Anti-IDOR: un teacher solo sus cursos; un student → 403.
+- Orden: primero needs_reinforcement. 60 % exacto = ok.
+[VERIFICACIÓN] Tests unitarios y de integración: curso ajeno 403, estudiante sin práctica = no_practice, umbral exacto.
+```
+
+**HU-03b Pantalla**
+```
+[ROL] Actúa como ingeniero frontend senior en Vue 3.
+[CONTEXTO] Revisa @docs/dominio.md (HU-03, RNF-04) y @docs/api.md (Panel del docente).
+[TAREA ATÓMICA] Propón el store teacher y la vista del panel: elegir curso y tema, tabla de estudiantes con estado (necesita refuerzo primero), accesible y usable en celular.
+[RESTRICCIONES]
+- Plan mode. El estado no se comunica solo con color (texto o ícono además del color).
+[VERIFICACIÓN] Tests del store y de la tabla.
+```
+
+Al cerrar el Sprint 1: los 3 PR mergeados, pipeline en verde, despliegue actualizado, capturas del
+tablero y la retrospectiva escrita.

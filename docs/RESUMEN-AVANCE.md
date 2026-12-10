@@ -36,12 +36,12 @@ retroalimentación inmediata, HU-03 panel "quién necesita refuerzo".
 | Qué | Dónde |
 |---|---|
 | App de referencia | `~/Desktop/medapp` |
-| Tu proyecto (repo Git) | `~/Desktop/labreserva` (se puede renombrar la carpeta a `refuerza`) |
+| Tu proyecto (repo Git) | `~/Desktop/refuerza` |
 | Guía del taller adaptada a Claude Code | `GUIA-CLAUDE-CODE.md` |
 | Reglas del proyecto | `AGENTS.md` (Claude lo carga vía `CLAUDE.md`) |
 | Negocio, historias de usuario, RNF | `docs/dominio.md` |
 | Contrato de la API | `docs/api.md` |
-| Prompts de cada módulo | `docs/prompts-parte1.md` |
+| Prompts por sprint e historia | `docs/prompts-parte1.md` |
 | Bitácora de prompts | `docs/prompts-log.md` |
 
 ## 3. Lo que ya está hecho ✅
@@ -52,69 +52,65 @@ retroalimentación inmediata, HU-03 panel "quién necesita refuerzo".
 - Hallazgos de seguridad en MedApp (útiles para la Parte 2 y la defensa): el registro acepta
   `"role":"doctor"`; `JWT_SECRET` con valor por defecto; token de 7 días; `/health` no revisa la BD.
 
-**Taller 1.2 — Kit de contexto**
-- Repo con `main`, `AGENTS.md`, `CLAUDE.md`, `.claude/commands/`, `docs/`. Commit `3d53ba5`.
+**Taller 1.2 — Kit de contexto** → commit `3d53ba5`.
 
-**Taller 1.3 — Módulos**
-- Claude Code preparado: `/add-dir ../medapp`, auto-memory apagada, trabajo en plan mode + aprobación manual.
-- **M0 esqueleto** → commit `aa07b35`.
-- **Actualización vite 8 / vitest 5** por `npm audit` → commit `0fab179`.
+**Sprint 0 (en curso)**
+- Claude Code preparado: `/add-dir ../medapp`, auto-memory apagada, plan mode + aprobación manual.
+- M0 esqueleto → `aa07b35`. Actualización vite 8 / vitest 5 por `npm audit` → `0fab179`.
+- Cambio de dominio a Refuerza → `9ccd2db`. M0b renombrar en el código → `e1abc7e`.
+- Carpeta renombrada a `~/Desktop/refuerza`.
 
-**Taller 1.4 — Bitácora**
-- Iteración 1 escrita (versiones vulnerables copiadas de MedApp).
+**Bitácora:** iteración 1 escrita; iteración 2 por escribir.
 
-## 4. Lo que sigue ⏳
+## 4. Plan de trabajo (por sprints)
 
-### 4.1 Ahora mismo
-1. Commit de los documentos del cambio de dominio:
-   `git add . && git commit -m "docs: cambio de dominio a Refuerza (Proyecto Integrador, línea 2)"`
-2. Escribir la **iteración 2** de la bitácora.
-3. **M0b**: renombrar LabReserva → Refuerza en el código (prompt en `docs/prompts-parte1.md`).
-4. (Opcional) Renombrar la carpeta: `cd ~/Desktop && mv labreserva refuerza`.
+Decisión del equipo (2026-12-10): en lugar de construir capa por capa (M1–M9), se trabaja
+como pide el Proyecto Integrador:
+- **Sprint 0** = base técnica que no depende de las entrevistas, **incluidos pipeline y despliegue**.
+- **Sprint 1** = una historia de usuario a la vez, de punta a punta, en su rama con pull request.
+- Dentro de cada historia se mantiene **un prompt por capa** (taller: "módulo por módulo").
 
-### 4.2 Taller Parte 1 (1.3 y 1.4) = Sprint 1 del proyecto
-| Módulo | Qué construye | HU |
-|---|---|---|
-| M1 | Base de datos + semilla ficticia (2 temas × 15 ejercicios) | todas |
-| M2 | Constantes, errores, validadores | HU-02, HU-03 |
-| M3 | Modelos (SQL parametrizado) | todas |
-| M4 | Servicio de login | HU-01 |
-| M5 | Servicios de práctica y progreso | HU-02, HU-03 |
-| M6 | Middleware JWT, roles, errores | todas |
-| M7 | Controladores, rutas, `/health` | todas |
-| M8 | Frontend: api.js y stores | todas |
-| M9 | Frontend: vistas (login, práctica, panel docente) | todas |
+Prompts de todo en `docs/prompts-parte1.md`.
 
-Cada error real de la IA → una iteración en `docs/prompts-log.md`.
-
-### 4.3 Taller Parte 2 — QA y seguridad
-- `/tdd` para **RN-07 (dificultad adaptativa, HU-04)**: tests en rojo → código → refactor.
-- `docs/qa-plan.md`: estrategia de pruebas + bitácora de defectos.
-- `/audit-sec` + matriz de 6+ amenazas en `docs/security-plan.md` (IDOR entre cursos,
-  filtrar la respuesta correcta, fuerza bruta en login, XSS en enunciados, JWT, datos de menores).
-- Hardening con tests `security.test.js`; sección "Guardrails de Seguridad" en `AGENTS.md`.
-
-### 4.4 Taller Parte 3 — DevOps
-- Docker + volumen SQLite, `.env.example`, `/health` real.
-- `ci.yml` (tests, build, `npm audit`, SAST) y `docker.yml` → GHCR, con Node 22.22.2+ o 24.15+.
-- Despliegue, smoke test, rollback `v1.1.0 → v1.0.0` en `docs/operaciones.md`.
-- Mantenimiento cruzado con otro equipo.
-
-### 4.5 Proyecto Integrador — lo que el taller no cubre
-| Entregable | Qué falta |
+### Sprint 0 — preparación (sin entrevistas)
+| Tarea | Estado |
 |---|---|
-| 1. Requisitos y Design Thinking | **Entrevistas reales** (docentes y estudiantes de secundaria, por ej. de su colegio de egreso), **User Personas**, **mapas de empatía**. Con eso validar o ajustar las HU, las constantes y los RNF de `dominio.md`. |
-| 2. Arquitectura y seguridad | Diagramas **C4** (contexto, contenedores, componentes del backend) y lista de controles de seguridad aplicados. |
-| 3. Tablero ágil | Product Backlog (HU-01..HU-08) en **GitHub Projects/Trello/Jira**; evidencia del **Sprint 0** (repo, arquitectura base, pipeline, entorno de despliegue) y del **Sprint 1** (HU-01..03). |
-| 4. Repositorio | **README** con instrucciones y **declaración de uso de IA**; commits de **todos** los integrantes. |
-| 5. Bitácora | **10 entradas** repartidas entre desarrollo, pruebas y pipeline. |
-| 6. Despliegue | **Despliegue automático** a un entorno accesible (Render, Railway, Fly.io…) desde el pipeline + captura de una ejecución exitosa. |
-| Calidad | Linter, **SAST** (Semgrep o SonarCloud), revisión de dependencias y **una revisión de código con IA sobre un pull request** (hallazgos corregidos vs. falsos positivos). |
+| M0 / M0b esqueleto y renombre | ✅ |
+| S0-1 Base de datos + semilla ficticia | ⏳ ahora |
+| S0-2 Utilidades | |
+| S0-3 Middleware + `/health` real | |
+| S0-4 Repo en GitHub + colaboradores | |
+| S0-5 Pipeline CI (tests, ESLint, `npm audit`, Semgrep) | |
+| S0-6 Despliegue automático del esqueleto | |
+| S0-7 C4 + tablero (GitHub Projects) con el backlog | |
 
-### 4.6 Orden sugerido
-1. Entrevistas + personas + mapas de empatía (en paralelo con M0b–M3).
-2. Tablero con el backlog; registrar el Sprint 0 (lo ya hecho cuenta).
-3. M1–M9 (Sprint 1) con la bitácora al día; trabajar con ramas y pull requests para que haya commits de todos.
-4. Pipeline + despliegue + SAST + revisión con IA en un PR.
-5. Parte 2 (TDD de RN-07, seguridad) y Parte 3 del taller.
-6. README, C4 y ensayo de la defensa.
+**En paralelo:** entrevistas a docentes y estudiantes de secundaria → User Personas y mapas de empatía →
+ajustar historias, constantes y RNF de `docs/dominio.md`.
+
+### Sprint 1 — incremento (después de las entrevistas)
+| Historia | Rama |
+|---|---|
+| HU-01 Iniciar sesión | `feature/hu-01-login` |
+| HU-02 Practicar con retroalimentación inmediata | `feature/hu-02-practica` |
+| HU-03 Ver quién necesita refuerzo | `feature/hu-03-panel-refuerzo` |
+
+Cada error real de la IA → una entrada en `docs/prompts-log.md` (meta: 10, entre desarrollo, pruebas y pipeline).
+
+### Después (Taller Partes 2 y 3 / Sprint 2)
+- `/tdd` para **RN-07 (dificultad adaptativa, HU-04)**; `docs/qa-plan.md` con bitácora de defectos.
+- `/audit-sec` + matriz de 6+ amenazas en `docs/security-plan.md` (IDOR entre cursos, filtrar la
+  respuesta correcta, fuerza bruta en login, XSS en enunciados, JWT, datos de menores); hardening con
+  `security.test.js`; "Guardrails de Seguridad" en `AGENTS.md`.
+- Docker + GHCR (`docker.yml`), `docs/operaciones.md` (smoke test, rollback `v1.1.0 → v1.0.0`),
+  mantenimiento cruzado con otro equipo.
+
+### Entregables del Proyecto Integrador — dónde sale cada uno
+| Entregable | Sale de |
+|---|---|
+| 1. Requisitos y Design Thinking | Entrevistas + personas + mapas de empatía + `docs/dominio.md` (HU, RNF) |
+| 2. Arquitectura y seguridad | S0-7 `docs/arquitectura.md` (C4) + `docs/security-plan.md` |
+| 3. Tablero ágil | S0-7 GitHub Projects + capturas del Sprint 0 y del Sprint 1 + retrospectivas |
+| 4. Repositorio | Repo con commits de **todos** + **README** con instrucciones y declaración de uso de IA |
+| 5. Bitácora (10 entradas) | `docs/prompts-log.md` |
+| 6. Despliegue | S0-6 URL pública + captura del pipeline en verde |
+| Calidad | S0-5 (ESLint, Semgrep, `npm audit`) + **revisión con IA de un pull request** (hallazgos corregidos vs. falsos positivos) |
