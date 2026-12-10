@@ -15,6 +15,12 @@ function requireEnv(name) {
   return value
 }
 
+// Solo el texto 'true' (sin importar mayúsculas ni espacios) activa la opción; cualquier otro valor es false.
+function parseBoolean(value) {
+  const esTexto = typeof value === 'string'
+  return esTexto && value.trim().toLowerCase() === 'true'
+}
+
 function resolveDbFile(file) {
   if (file === MEMORY_DB) return MEMORY_DB
   return path.resolve(__dirname, '..', file)
@@ -26,6 +32,8 @@ const config = {
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || '2h',
   dbFile: resolveDbFile(process.env.DB_FILE || DEFAULT_DB_FILE),
   frontendUrl: process.env.FRONTEND_URL || 'http://localhost:5173',
+  seedDemoData: parseBoolean(process.env.SEED_DEMO_DATA),
 }
 
 module.exports = config
+module.exports.parseBoolean = parseBoolean
