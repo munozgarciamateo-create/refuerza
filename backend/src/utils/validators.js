@@ -1,0 +1,115 @@
+// Validadores y cálculos puros del dominio (docs/dominio.md §3–§5).
+// Sin Express ni base de datos: reciben valores y devuelven valores.
+
+const {
+  MIN_LEVEL,
+  MAX_LEVEL,
+  OPTIONS_PER_EXERCISE,
+  REINFORCEMENT_THRESHOLD_PERCENT,
+  EXERCISE_TEXT_MIN_LENGTH,
+  EXERCISE_TEXT_MAX_LENGTH,
+  USERNAME_PATTERN,
+  PERCENT_SCALE,
+} = require('./constants')
+const { ValidationError } = require('./errors')
+
+const LAST_OPTION_INDEX = OPTIONS_PER_EXERCISE - 1
+const OPTION_RANGE_MESSAGE = `Debe estar entre 0 y ${LAST_OPTION_INDEX}`
+const TEXT_LENGTH_MESSAGE = `Debe tener entre ${EXERCISE_TEXT_MIN_LENGTH} y ${EXERCISE_TEXT_MAX_LENGTH} caracteres`
+
+function isNonEmptyString(value) {
+  return typeof value === 'string' && value.trim().length > 0
+}
+
+function hasLengthBetween(value, min, max) {
+  if (typeof value !== 'string') return false
+  const { length } = value.trim()
+  return length >= min && length <= max
+}
+
+function isPositiveInteger(value) {
+  return Number.isInteger(value) && value > 0
+}
+
+function isValidOptionIndex(value) {
+  return Number.isInteger(value) && value >= 0 && value <= LAST_OPTION_INDEX
+}
+
+function isValidLevel(value) {
+  return Number.isInteger(value) && value >= MIN_LEVEL && value <= MAX_LEVEL
+}
+
+function isValidExerciseText(value) {
+  return hasLengthBetween(value, EXERCISE_TEXT_MIN_LENGTH, EXERCISE_TEXT_MAX_LENGTH)
+}
+
+// Devuelve el mensaje del primer problema de las opciones, o null si son válidas.
+function findOptionsProblem(options) {
+  if (!Array.isArray(options) || options.length !== OPTIONS_PER_EXERCISE) {
+    return `Debe tener exactamente ${OPTIONS_PER_EXERCISE} opciones`
+  }
+  if (!options.every(isNonEmptyString)) return 'Ninguna opción puede estar vacía'
+  const distinctCount = new Set(options.map((option) => option.trim())).size
+  if (distinctCount !== options.length) return 'Las opciones no pueden repetirse'
+  return null
+}
+
+// RN-02 (parte pura). La existencia del tema (404) la verifica el servicio.
+function validateExercise(input = {}) {
+  const details = []
+  const addDetail = (field, message) => details.push({ field, message })
+
+  if (!isPositiveInteger(input.topicId)) addDetail('topicId', 'Debe ser un identificador válido')
+  if (!isValidLevel(input.level)) addDetail('level', `Debe estar entre ${MIN_LEVEL} y ${MAX_LEVEL}`)
+  if (!isValidExerciseText(input.statement)) addDetail('statement', TEXT_LENGTH_MESSAGE)
+  if (!isValidExerciseText(input.explanation)) addDetail('explanation', TEXT_LENGTH_MESSAGE)
+
+  const optionsProblem = findOptionsProblem(input.options)
+  if (optionsProblem) addDetail('options', optionsProblem)
+  if (!isValidOptionIndex(input.correctOption)) addDetail('correctOption', OPTION_RANGE_MESSAGE)
+
+  return details
+}
+
+// RN-06: la opción elegida debe ser un índice válido.
+function validateChosenOption(value) {
+  return isValidOptionIndex(value) ? [] : [{ field: 'chosenOption', message: OPTION_RANGE_MESSAGE }]
+}
+
+// RN-01 / §3: 4–20 caracteres [a-z0-9._].
+function isValidUsername(value) {
+  return typeof value === 'string' && USERNAME_PATTERN.test(value)
+}
+
+function assertValid(details) {
+  if (details.length > 0) throw new ValidationError('Datos inválidos', details)
+}
+
+// Solo para mostrar. Sin respuestas no hay porcentaje: null (nunca NaN ni división por cero).
+function calculateAccuracyPercent(correctCount, answeredCount) {
+  if (answeredCount === 0) return null
+  return Math.round((correctCount * PERCENT_SCALE) / answeredCount)
+}
+
+// RN-08 sobre la proporción real (sin redondear), con aritmética entera exacta:
+// 119/200 = 59,5 % se muestra como 60 pero SÍ necesita refuerzo.
+function needsReinforcement(correctCount, answeredCount) {
+  if (answeredCount === 0) return null
+  return correctCount * PERCENT_SCALE < REINFORCEMENT_THRESHOLD_PERCENT * answeredCount
+}
+
+function clampLevel(level) {
+  return Math.min(MAX_LEVEL, Math.max(MIN_LEVEL, level))
+}
+
+module.exports = {
+  isValidOptionIndex,
+  isValidLevel,
+  validateExercise,
+  validateChosenOption,
+  isValidUsername,
+  assertValid,
+  calculateAccuracyPercent,
+  needsReinforcement,
+  clampLevel,
+}

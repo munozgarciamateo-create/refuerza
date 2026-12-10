@@ -1,0 +1,191 @@
+const {
+  isValidOptionIndex,
+  isValidLevel,
+  validateExercise,
+  validateChosenOption,
+  isValidUsername,
+  assertValid,
+  calculateAccuracyPercent,
+  needsReinforcement,
+  clampLevel,
+} = require('../src/utils/validators')
+const { ValidationError } = require('../src/utils/errors')
+
+// Ejercicio ficticio válido; cada prueba cambia solo lo que necesita.
+function buildExercise(overrides = {}) {
+  return {
+    topicId: 1,
+    level: 2,
+    statement: '¿Cuánto es 1/2 + 1/4?',
+    options: ['2/6', '3/4', '1/8', '2/4'],
+    correctOption: 1,
+    explanation: 'Se convierte 1/2 en 2/4 y se suma: 2/4 + 1/4 = 3/4.',
+    ...overrides,
+  }
+}
+
+function fieldsWithErrors(input) {
+  return validateExercise(input).map((detail) => detail.field)
+}
+
+describe('isValidOptionIndex / validateChosenOption (RN-06)', () => {
+  it.each([0, 3])('%j es válido', (value) => {
+    expect(isValidOptionIndex(value)).toBe(true)
+    expect(validateChosenOption(value)).toEqual([])
+  })
+
+  it.each([-1, 4, '1', 1.5, null, undefined])('%j es inválido', (value) => {
+    expect(isValidOptionIndex(value)).toBe(false)
+    expect(validateChosenOption(value)).toEqual([
+      { field: 'chosenOption', message: 'Debe estar entre 0 y 3' },
+    ])
+  })
+})
+
+describe('isValidLevel', () => {
+  it.each([1, 2, 3])('%j es válido', (value) => expect(isValidLevel(value)).toBe(true))
+  it.each([0, 4, 1.5, '2'])('%j es inválido', (value) => expect(isValidLevel(value)).toBe(false))
+})
+
+describe('validateExercise (RN-02)', () => {
+  it('un ejercicio válido no tiene errores', () => {
+    expect(validateExercise(buildExercise())).toEqual([])
+  })
+
+  describe.each(['statement', 'explanation'])('%s: límites de longitud', (field) => {
+    it.each([10, 500])('%i caracteres → válido', (length) => {
+      expect(fieldsWithErrors(buildExercise({ [field]: 'a'.repeat(length) }))).toEqual([])
+    })
+
+    it.each([9, 501])('%i caracteres → inválido', (length) => {
+      expect(fieldsWithErrors(buildExercise({ [field]: 'a'.repeat(length) }))).toEqual([field])
+    })
+
+    it('solo espacios → inválido (se mide tras trim)', () => {
+      expect(fieldsWithErrors(buildExercise({ [field]: ' '.repeat(12) }))).toEqual([field])
+    })
+  })
+
+  it.each([
+    ['opciones repetidas', ['1/2', '1/2', '3/4', '1/8']],
+    ['repetidas tras trim', ['1/2', ' 1/2 ', '3/4', '1/8']],
+    ['3 opciones', ['1/2', '3/4', '1/8']],
+    ['5 opciones', ['1/2', '3/4', '1/8', '2/4', '5/4']],
+    ['una opción vacía', ['1/2', '', '3/4', '1/8']],
+    ['una opción de solo espacios', ['1/2', '   ', '3/4', '1/8']],
+    ['una opción no texto', ['1/2', 3, '3/4', '1/8']],
+    ['options no es arreglo', '1/2,3/4,1/8,2/4'],
+  ])('%s → error en options', (_case, options) => {
+    expect(fieldsWithErrors(buildExercise({ options }))).toEqual(['options'])
+  })
+
+  it('distingue mayúsculas en las opciones (x ≠ X)', () => {
+    expect(fieldsWithErrors(buildExercise({ options: ['x', 'X', 'y', 'Y'] }))).toEqual([])
+  })
+
+  it.each([-1, 4, '1'])('correctOption %j → error', (correctOption) => {
+    expect(fieldsWithErrors(buildExercise({ correctOption }))).toEqual(['correctOption'])
+  })
+
+  it.each([0, 4])('level %j → error', (level) => {
+    expect(fieldsWithErrors(buildExercise({ level }))).toEqual(['level'])
+  })
+
+  it.each([undefined, 0, '1'])('topicId %j → error', (topicId) => {
+    expect(fieldsWithErrors(buildExercise({ topicId }))).toEqual(['topicId'])
+  })
+
+  it('un objeto vacío reporta todos los campos', () => {
+    expect(fieldsWithErrors({})).toEqual([
+      'topicId',
+      'level',
+      'statement',
+      'explanation',
+      'options',
+      'correctOption',
+    ])
+  })
+})
+
+describe('isValidUsername (RN-01)', () => {
+  it.each(['ana.q', 'abcd', 'a'.repeat(20), 'luis_m.2'])('%j es válido', (value) => {
+    expect(isValidUsername(value)).toBe(true)
+  })
+
+  it.each(['abc', 'a'.repeat(21), 'Ana.Q', 'ana-q', 'ana q', '', null, 1234])(
+    '%j es inválido',
+    (value) => expect(isValidUsername(value)).toBe(false),
+  )
+})
+
+describe('assertValid', () => {
+  it('no lanza sin detalles', () => {
+    expect(() => assertValid([])).not.toThrow()
+  })
+
+  it('lanza ValidationError con los detalles', () => {
+    const details = [{ field: 'level', message: 'Debe estar entre 1 y 3' }]
+    expect(() => assertValid(details)).toThrow(ValidationError)
+    try {
+      assertValid(details)
+    } catch (error) {
+      expect(error.details).toEqual(details)
+      expect(error.status).toBe(400)
+    }
+  })
+})
+
+describe('calculateAccuracyPercent', () => {
+  it.each([
+    [6, 10, 60],
+    [5, 10, 50],
+    [2, 3, 67],
+    [0, 10, 0],
+    [10, 10, 100],
+  ])('%i/%i → %i', (correct, answered, expected) => {
+    expect(calculateAccuracyPercent(correct, answered)).toBe(expected)
+  })
+
+  it('borde: 0 respuestas → null, sin NaN ni excepción', () => {
+    let result
+    expect(() => {
+      result = calculateAccuracyPercent(0, 0)
+    }).not.toThrow()
+    expect(result).toBeNull()
+    expect(Number.isNaN(result)).toBe(false)
+  })
+})
+
+describe('needsReinforcement (RN-08)', () => {
+  it.each([
+    [6, 10, false], // 60 % exacto: NO necesita refuerzo
+    [5, 10, true], // 50 %: SÍ
+    [10, 10, false],
+    [0, 10, true],
+    [179, 300, true], // 59,67 %
+    [121, 200, false], // 60,5 %
+  ])('%i/%i → %j', (correct, answered, expected) => {
+    expect(needsReinforcement(correct, answered)).toBe(expected)
+  })
+
+  it('borde: 59,5 % se muestra como 60 pero SÍ necesita refuerzo', () => {
+    expect(calculateAccuracyPercent(119, 200)).toBe(60)
+    expect(needsReinforcement(119, 200)).toBe(true)
+  })
+
+  it('borde: 0 respuestas → null (ni true ni false)', () => {
+    expect(needsReinforcement(0, 0)).toBeNull()
+  })
+})
+
+describe('clampLevel', () => {
+  it.each([
+    [0, 1],
+    [4, 3],
+    [1, 1],
+    [2, 2],
+    [3, 3],
+  ])('%i → %i', (level, expected) => {
+    expect(clampLevel(level)).toBe(expected)
+  })
+})
