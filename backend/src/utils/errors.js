@@ -18,6 +18,12 @@ class ValidationError extends AppError {
   }
 }
 
+class UnauthorizedError extends AppError {
+  constructor(message = 'No autenticado') {
+    super(message, HTTP_STATUS.UNAUTHORIZED)
+  }
+}
+
 class NotFoundError extends AppError {
   constructor(message = 'Recurso no encontrado') {
     super(message, HTTP_STATUS.NOT_FOUND)
@@ -38,4 +44,11 @@ class ConflictError extends AppError {
   }
 }
 
-module.exports = { AppError, ValidationError, NotFoundError, ForbiddenError, ConflictError }
+module.exports = {
+  AppError,
+  ValidationError,
+  UnauthorizedError,
+  NotFoundError,
+  ForbiddenError,
+  ConflictError,
+}

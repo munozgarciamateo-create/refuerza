@@ -1,6 +1,7 @@
 const {
   AppError,
   ValidationError,
+  UnauthorizedError,
   NotFoundError,
   ForbiddenError,
   ConflictError,
@@ -9,6 +10,7 @@ const {
 describe('errores de negocio', () => {
   it.each([
     [ValidationError, 400, 'Datos inválidos'],
+    [UnauthorizedError, 401, 'No autenticado'],
     [NotFoundError, 404, 'Recurso no encontrado'],
     [ForbiddenError, 403, 'No tienes permiso para esta acción'],
   ])('%o: status %i y mensaje por defecto', (ErrorClass, status, message) => {

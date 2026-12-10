@@ -24,6 +24,15 @@ estudiante.
 `details` es opcional (solo en errores de validación). **Nunca** se devuelve stack trace,
 SQL ni mensajes internos de SQLite.
 
+Mensajes comunes (middleware):
+| Código | `error` |
+|---|---|
+| 400 | `"JSON inválido"` (cuerpo mal formado) |
+| 401 | `"Token no proporcionado"` (sin `Authorization: Bearer …`) · `"Token inválido o expirado"` (firma manipulada, otro secreto, `alg` distinto de HS256, expirado o payload sin `sub`/`role` válidos) |
+| 403 | `"No tienes permiso para esta acción"` |
+| 404 | `"Ruta no encontrada"` (no se refleja la URL pedida) |
+| 500 | `"Error interno del servidor"` |
+
 ### Códigos de estado
 | Código | Cuándo |
 |---|---|
