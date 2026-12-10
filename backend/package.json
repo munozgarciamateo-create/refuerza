@@ -15,11 +15,9 @@
     "express": "^4.19.2"
   },
   "devDependencies": {
-    "nodemon": "^3.1.4",
+    "nodemon": "^3.1.14",
     "supertest": "^7.0.0",
-    "vitest": "^2.1.1"
-  },
-  "allowScripts": {
-    "esbuild@0.21.5": true
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2"
   }
 }

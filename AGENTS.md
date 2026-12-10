@@ -7,6 +7,7 @@ flujo `pending → approved | rejected | cancelled`). Basado en la arquitectura 
 - Backend: Node.js + Express + better-sqlite3 (`backend/src/`), CommonJS.
 - Frontend: Vue 3 + Vite + Pinia + Axios (`frontend/src/`).
 - Tests: Vitest + Supertest (`backend/tests/`, `frontend/tests/`); SQLite `:memory:` en tests.
+- Node.js 22.22.2+ o 24.15+ (exigido por jsdom 31 y vitest 5); CI y Docker deben usar una de esas versiones.
 
 ## Estructura Obligatoria (Separación de Capas)
 - `backend/src/db/`: conexión SQLite, migraciones y semilla.
@@ -25,6 +26,9 @@ flujo `pending → approved | rejected | cancelled`). Basado en la arquitectura 
 - Toda respuesta de error usa el formato único de `docs/api.md` (`{ error, details? }`).
 - La API habla camelCase; la base de datos snake_case.
 
+## Dependencias
+- Las dependencias deben pasar `npm audit --audit-level=high`; no copiar versiones de MedApp con vulnerabilidades conocidas.
+
 ## Documentación de Referencia
 - Antes de implementar o modificar endpoints, leer `docs/dominio.md` y `docs/api.md`.
 - Si cambias un endpoint, actualiza `docs/api.md` en el mismo commit.
@@ -39,7 +43,8 @@ flujo `pending → approved | rejected | cancelled`). Basado en la arquitectura 
 - Backend tests: `cd backend && npm test`
 - Frontend tests: `cd frontend && npm test`
 - Frontend build: `cd frontend && npm run build`
-- Un cambio no está terminado hasta que estos tres pasan.
+- Auditoría: `cd backend && npm audit --audit-level=high` y `cd frontend && npm audit --audit-level=high`
+- Un cambio no está terminado hasta que todos estos pasan.
 
 <!-- Parte 2: agregar aquí "## Guardrails de Seguridad" con los controles implementados. -->
 <!-- Parte 3: agregar aquí "## Operación" (Docker, /health, CI). -->

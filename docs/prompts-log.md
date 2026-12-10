@@ -26,7 +26,25 @@ contexto para que no vuelva a pasar.
 
 ---
 
-### Iteración 1 —
+### Iteración 1 — Esqueleto M0 (`backend/package.json`, `frontend/package.json`)
+- **Fecha / autor:** 2026-12-10 / equipo
+- **Modo:** Plan → Normal
+- **Prompt enviado:**
+  ```
+  [TAREA ATÓMICA] Propón el esqueleto ... La carpeta ../medapp es la app de referencia:
+  imita su estructura de carpetas y sus versiones de dependencias.
+  ```
+- **Qué falló en la respuesta:** la IA copió de MedApp las versiones de las herramientas de desarrollo (`vitest ^2.1.1`, `vite ^5.4.7`) sin auditarlas. El commit M0 (`aa07b35`) salió con 2 vulnerabilidades críticas (`vitest`, `tinypool`) y 1 alta (`vite`) en cada paquete.
+- **Evidencia:** `npm audit` → "11 vulnerabilities (8 moderate, 1 high, 2 critical)" en `frontend/`; el mismo resultado de crítica y alta en `backend/`.
+- **Prompt corregido:**
+  ```
+  Actualiza vitest y vite a las versiones que eliminan las vulnerabilidades críticas y altas
+  de npm audit, en backend y frontend. Verifica que npm test, npm run build y
+  npm audit --audit-level=high pasen.
+  ```
+- **Regla agregada al contexto:** `AGENTS.md` § Dependencias: "Las dependencias deben pasar `npm audit --audit-level=high`; no copiar versiones de MedApp con vulnerabilidades conocidas." También se añadió la auditoría a § Comandos de Verificación y la versión mínima de Node a § Stack y Arquitectura.
+- **Resultado tras la corrección:** vitest 5.1.2, vite 8.4.2, @vitejs/plugin-vue 6.1.1 y jsdom 31.1.0; `npm audit --audit-level=high` termina con código 0 en los dos paquetes.
+
 ### Iteración 2 —
 ### Iteración 3 —
 ### Iteración 4 —
