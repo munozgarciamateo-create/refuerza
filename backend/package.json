@@ -1,7 +1,7 @@
 {
-  "name": "labreserva-backend",
+  "name": "refuerza-backend",
   "version": "1.0.0",
-  "description": "API REST para reservas de laboratorios universitarios",
+  "description": "API REST de práctica personalizada para colegios de secundaria",
   "main": "src/app.js",
   "type": "commonjs",
   "scripts": {

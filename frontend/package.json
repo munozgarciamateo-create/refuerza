@@ -1,7 +1,7 @@
 {
-  "name": "labreserva-frontend",
+  "name": "refuerza-frontend",
   "version": "1.0.0",
-  "description": "Frontend Vue 3 para reservas de laboratorios universitarios",
+  "description": "Frontend Vue 3 de práctica personalizada para colegios de secundaria",
   "type": "module",
   "scripts": {
     "dev": "vite",

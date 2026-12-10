@@ -3,7 +3,7 @@ const path = require('node:path')
 require('dotenv').config()
 
 const DEFAULT_PORT = 3001
-const DEFAULT_DB_FILE = './data/labreserva.db'
+const DEFAULT_DB_FILE = './data/refuerza.db'
 const MEMORY_DB = ':memory:'
 
 function requireEnv(name) {

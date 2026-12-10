@@ -1,6 +1,6 @@
 <template>
   <main>
-    <h1>LabReserva</h1>
-    <p>Reservas de laboratorios universitarios.</p>
+    <h1>Refuerza</h1>
+    <p>Práctica personalizada con retroalimentación inmediata.</p>
   </main>
 </template>
