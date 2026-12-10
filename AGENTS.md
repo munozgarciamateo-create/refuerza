@@ -1,7 +1,9 @@
-# AGENTS.md — Reglas del Proyecto LabReserva
+# AGENTS.md — Reglas del Proyecto Refuerza
 
-Sistema de reservas de laboratorios universitarios (roles `student` y `lab_manager`,
-flujo `pending → approved | rejected | cancelled`). Basado en la arquitectura de MedApp.
+Plataforma de práctica personalizada para colegios de secundaria (Proyecto Integrador,
+línea 2). Roles `teacher` y `student` (menor de edad). Flujos de estado:
+ejercicio `draft → published → archived`; sesión de práctica `in_progress → completed`.
+Basado en la arquitectura de MedApp.
 
 ## Stack y Arquitectura
 - Backend: Node.js + Express + better-sqlite3 (`backend/src/`), CommonJS.
@@ -21,10 +23,17 @@ flujo `pending → approved | rejected | cancelled`). Basado en la arquitectura 
 ## Reglas de Código Limpio (Obligatorias)
 - Funciones pequeñas con responsabilidad única (SRP).
 - Prohibido usar números mágicos: usar las constantes de `docs/dominio.md` §4 desde `utils/constants.js`.
-- Evitar condicionales negativas complejas; booleanos con prefijo claro (`esValido`, `tienePermiso`, `haySolape`).
+- Evitar condicionales negativas complejas; booleanos con prefijo claro (`esCorrecta`, `tienePermiso`, `necesitaRefuerzo`).
 - Prohibido mezclar SQL dentro de `controllers/` o `routes/`.
 - Toda respuesta de error usa el formato único de `docs/api.md` (`{ error, details? }`).
 - La API habla camelCase; la base de datos snake_case.
+
+## Privacidad de Menores (Obligatorio)
+- Solo datos **ficticios** en semillas, tests y ejemplos. Nunca datos reales de estudiantes, notas o familias, tampoco en prompts.
+- Minimización: de un estudiante solo se guarda `display_name` (nombre + inicial), `username` y su curso.
+- La API nunca devuelve `password_hash`, y un estudiante nunca recibe `correctOption` ni `explanation` antes de responder.
+- Los logs no registran contraseñas, tokens, respuestas ni nombres de estudiantes.
+- Cada endpoint verifica rol **y** pertenencia (anti-IDOR, RN-09).
 
 ## Dependencias
 - Las dependencias deben pasar `npm audit --audit-level=high`; no copiar versiones de MedApp con vulnerabilidades conocidas.
@@ -47,4 +56,4 @@ flujo `pending → approved | rejected | cancelled`). Basado en la arquitectura 
 - Un cambio no está terminado hasta que todos estos pasan.
 
 <!-- Parte 2: agregar aquí "## Guardrails de Seguridad" con los controles implementados. -->
-<!-- Parte 3: agregar aquí "## Operación" (Docker, /health, CI). -->
+<!-- Parte 3: agregar aquí "## Operación" (Docker, /health, CI, despliegue). -->

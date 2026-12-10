@@ -1,26 +1,36 @@
-# Dominio — LabReserva (Reservas de Laboratorios)
+# Dominio — Refuerza (práctica personalizada para colegios de secundaria)
 
 > Documento de referencia del negocio. Claude Code debe leerlo **antes** de implementar
 > o modificar cualquier servicio, modelo o endpoint. Si algo no está aquí, se pregunta
 > al equipo: no se asume.
+>
+> **Estado:** borrador del equipo. Las historias de usuario y las constantes deben
+> validarse con las entrevistas a docentes y estudiantes (Design Thinking) antes del Sprint 1.
 
-## 1. Descripción
+## 1. Problema y propuesta
 
-LabReserva permite a los estudiantes de la universidad solicitar el uso de un
-laboratorio (computación, redes, electrónica, etc.) en una fecha y franja horaria.
-Un encargado de laboratorio revisa cada solicitud y la aprueba o la rechaza.
+**Problema (Proyecto Integrador, línea 2):** en cursos numerosos, el docente tiene poco tiempo
+para dar práctica y retroalimentación individual, y los estudiantes con dificultades
+(matemáticas, lectura, ciencias) no reciben refuerzo a su ritmo.
+
+**Propuesta:** Refuerza permite al estudiante practicar ejercicios de un tema con
+**retroalimentación inmediata** (correcto/incorrecto + explicación) y con una **dificultad que
+se adapta** a su desempeño. El docente ve, por estudiante y por tema, quién **necesita
+refuerzo**, sin tener que corregir a mano.
+
+**Mejora educativa medible (para la defensa):** porcentaje de aciertos por tema a lo largo de
+las sesiones y número de estudiantes marcados "necesita refuerzo" que dejan de estarlo.
 
 ## 2. Actores y roles
 
 | Rol (código) | Quién es | Qué puede hacer |
 |---|---|---|
-| `student` | Estudiante registrado | Ver laboratorios y su disponibilidad, crear solicitudes de reserva, ver **solo sus** reservas, cancelar **sus** reservas |
-| `lab_manager` | Encargado de laboratorio | Ver todas las reservas, filtrar por estado/laboratorio/fecha, aprobar o rechazar solicitudes pendientes, crear y desactivar laboratorios |
+| `teacher` | Docente de una materia | Ver los cursos que dicta y sus estudiantes, crear cuentas de estudiantes de su curso, crear/publicar/archivar ejercicios, ver el progreso de **sus** estudiantes y las alertas de refuerzo |
+| `student` | Estudiante de secundaria (**menor de edad**) | Ver los temas, practicar, recibir retroalimentación, ver **su propio** progreso |
 
-- El registro público (`POST /auth/register`) **solo crea cuentas `student`**.
-  Las cuentas `lab_manager` se crean por semilla (`db/seed.js`) o por otro `lab_manager`.
-  (En MedApp cualquiera puede registrarse como `doctor`: aquí se corrige a propósito.)
-- Un usuario tiene exactamente un rol.
+- **No hay registro público.** Las cuentas `teacher` se crean por semilla (o un administrador
+  en el futuro). Las cuentas `student` las crea **su docente** (RN-01).
+- Un usuario tiene exactamente un rol. Un estudiante pertenece a un solo curso.
 
 ## 3. Entidades
 
@@ -28,129 +38,193 @@ Un encargado de laboratorio revisa cada solicitud y la aprueba o la rechaza.
 | Campo | Tipo | Reglas |
 |---|---|---|
 | id | entero | PK |
-| name | texto | obligatorio, 3–80 caracteres |
-| email | texto | obligatorio, único, formato email |
-| password_hash | texto | bcrypt; la contraseña en claro mínimo 8 caracteres |
-| role | texto | `student` \| `lab_manager` |
+| role | texto | `teacher` \| `student` |
+| display_name | texto | obligatorio, 2–40 caracteres. Para estudiantes: **nombre + inicial del apellido** (minimización de datos) |
+| email | texto | solo `teacher`; único; formato email |
+| username | texto | solo `student`; único; 4–20 caracteres `[a-z0-9._]` |
+| password_hash | texto | bcrypt; contraseña en claro mínimo 8 caracteres |
+| course_id | entero | FK a `courses`; obligatorio si `student`, nulo si `teacher` |
 | created_at | fecha-hora | automático |
 
-### Laboratorio (`labs`)
+No se guardan: fecha de nacimiento, CI, dirección, teléfono, correo ni foto de estudiantes.
+
+### Curso (`courses`)
 | Campo | Tipo | Reglas |
 |---|---|---|
 | id | entero | PK |
-| name | texto | obligatorio, único (ej. "Lab Redes 2") |
-| location | texto | obligatorio (ej. "Bloque C, piso 3") |
-| capacity | entero | 1–60 |
-| is_active | booleano | por defecto `1`; un laboratorio inactivo no acepta reservas nuevas |
+| name | texto | obligatorio (ej. "3ro de Secundaria A") |
+| teacher_id | entero | FK a `users` (rol `teacher`) |
 
-### Reserva (`reservations`)
+### Tema (`topics`)
+| Campo | Tipo | Reglas |
+|---|---|---|
+| id | entero | PK |
+| subject | texto | `math` \| `reading` \| `science` |
+| name | texto | obligatorio, único por materia (ej. "Fracciones") |
+
+### Ejercicio (`exercises`)
+| Campo | Tipo | Reglas |
+|---|---|---|
+| id | entero | PK |
+| topic_id | entero | FK a `topics` |
+| level | entero | `MIN_LEVEL`..`MAX_LEVEL` |
+| statement | texto | enunciado, 10–500 caracteres |
+| options | texto (JSON) | arreglo de exactamente `OPTIONS_PER_EXERCISE` textos no vacíos y distintos |
+| correct_option | entero | índice 0..`OPTIONS_PER_EXERCISE - 1` |
+| explanation | texto | retroalimentación que ve el estudiante después de responder, 10–500 caracteres |
+| status | texto | `draft` \| `published` \| `archived` |
+| created_by | entero | FK a `users` (rol `teacher`) |
+| created_at / updated_at | fecha-hora | automáticos |
+
+### Sesión de práctica (`practice_sessions`)
 | Campo | Tipo | Reglas |
 |---|---|---|
 | id | entero | PK |
 | student_id | entero | FK a `users` (rol `student`) |
-| lab_id | entero | FK a `labs` |
-| date | texto | `YYYY-MM-DD` |
-| start_time | texto | `HH:MM` |
-| end_time | texto | `HH:MM` |
-| attendees | entero | número de personas que usarán el laboratorio |
-| purpose | texto | obligatorio, 5–200 caracteres |
-| status | texto | `pending` \| `approved` \| `rejected` \| `cancelled` |
-| rejection_reason | texto | obligatorio solo cuando `status = rejected` |
-| reviewed_by | entero | FK a `users` (el `lab_manager` que decidió) |
-| created_at / updated_at | fecha-hora | automáticos |
+| topic_id | entero | FK a `topics` |
+| status | texto | `in_progress` \| `completed` |
+| current_level | entero | nivel actual |
+| current_exercise_id | entero | ejercicio entregado y aún no respondido (nulo si no hay) |
+| correct_streak / wrong_streak | entero | rachas para la adaptación (RN-07) |
+| answered_count / correct_count | entero | contadores |
+| final_level | entero | nivel al terminar |
+| needs_reinforcement | booleano | calculado al terminar (RN-08) |
+| started_at / completed_at | fecha-hora | |
+
+### Intento (`attempts`)
+| Campo | Tipo | Reglas |
+|---|---|---|
+| id | entero | PK |
+| session_id | entero | FK a `practice_sessions` |
+| exercise_id | entero | FK a `exercises`; **UNIQUE(session_id, exercise_id)** |
+| chosen_option | entero | 0..`OPTIONS_PER_EXERCISE - 1` |
+| is_correct | booleano | |
+| level_at_attempt | entero | |
+| answered_at | fecha-hora | automático |
 
 ## 4. Constantes de negocio
 
-Estas constantes deben existir con nombre en el código (`backend/src/utils/constants.js`
-o similar). **Prohibido escribir estos números sueltos en la lógica.**
+Deben existir con nombre en `backend/src/utils/constants.js`. **Prohibido escribir estos
+números sueltos en la lógica.**
 
 | Constante | Valor | Uso |
 |---|---|---|
-| `OPENING_TIME` | `07:00` | Hora mínima de inicio |
-| `CLOSING_TIME` | `21:00` | Hora máxima de fin |
-| `SLOT_MINUTES` | `30` | Las horas deben ser múltiplos de 30 min (07:00, 07:30, …) |
-| `MIN_DURATION_MINUTES` | `30` | Duración mínima |
-| `MAX_DURATION_MINUTES` | `180` | Duración máxima (3 h) |
-| `MAX_DAYS_IN_ADVANCE` | `30` | No se reserva más allá de 30 días |
-| `MAX_ACTIVE_RESERVATIONS_PER_STUDENT` | `3` | Reservas `pending` + `approved` futuras por estudiante |
-| `MIN_HOURS_BEFORE_CANCEL` | `2` | Anticipación mínima para cancelar (ver RN-09) |
-| `TIMEZONE` | `America/La_Paz` | Zona horaria para todas las comparaciones de fecha/hora |
+| `MIN_LEVEL` / `MAX_LEVEL` | `1` / `3` | Niveles de dificultad (1 básico, 2 intermedio, 3 avanzado) |
+| `OPTIONS_PER_EXERCISE` | `4` | Opciones de cada ejercicio (opción múltiple) |
+| `PRACTICE_SESSION_SIZE` | `10` | Preguntas por sesión |
+| `MIN_PUBLISHED_TO_PRACTICE` | `5` | Ejercicios publicados mínimos en un tema para poder practicarlo |
+| `STREAK_TO_LEVEL_UP` | `3` | Aciertos seguidos para subir de nivel (RN-07) |
+| `STREAK_TO_LEVEL_DOWN` | `2` | Errores seguidos para bajar de nivel (RN-07) |
+| `REINFORCEMENT_THRESHOLD_PERCENT` | `60` | Por debajo de este % de aciertos la sesión marca "necesita refuerzo" |
+| `MIN_PASSWORD_LENGTH` | `8` | Contraseñas |
+| `SUBJECTS` | `math`, `reading`, `science` | Materias |
+
+*(Valores propuestos por el equipo; confirmarlos con docentes en las entrevistas.)*
 
 ## 5. Reglas de negocio
 
 | ID | Regla | Error esperado |
 |---|---|---|
-| RN-01 | La fecha no puede ser pasada ni estar a más de `MAX_DAYS_IN_ADVANCE` días. Si la fecha es hoy, `start_time` debe ser posterior a la hora actual. | 400 |
-| RN-02 | `start_time` ≥ `OPENING_TIME`, `end_time` ≤ `CLOSING_TIME`, `start_time` < `end_time`, ambas múltiplos de `SLOT_MINUTES`, duración entre `MIN_DURATION_MINUTES` y `MAX_DURATION_MINUTES`. | 400 |
-| RN-03 | `attendees` debe ser ≥ 1 y ≤ `capacity` del laboratorio. | 400 |
-| RN-04 | El laboratorio debe existir (404) y estar activo (400). | 404 / 400 |
-| RN-05 | **No hay doble reserva:** una reserva nueva no puede solaparse con otra reserva `approved` del mismo laboratorio y fecha. Dos intervalos se solapan si `inicioA < finB` y `inicioB < finA` (que una termine 10:00 y otra empiece 10:00 **no** es solape). | 409 |
-| RN-06 | Un estudiante no puede tener más de `MAX_ACTIVE_RESERVATIONS_PER_STUDENT` reservas `pending`/`approved` con fecha futura. | 409 |
-| RN-07 | Solo un `lab_manager` aprueba o rechaza, y solo reservas en estado `pending`. Al **aprobar** se vuelve a verificar RN-05 contra las `approved` (pueden existir varias `pending` en conflicto; gana la primera que se aprueba). | 403 / 409 |
-| RN-08 | Rechazar exige `rejection_reason` (5–200 caracteres). | 400 |
-| RN-09 | Un estudiante solo puede cancelar **sus** reservas en estado `pending` o `approved`, y solo si faltan al menos `MIN_HOURS_BEFORE_CANCEL` horas para el inicio. *(Se implementa en la Parte 2 con `/tdd`.)* | 403 / 409 |
-| RN-10 | Un estudiante solo puede ver y modificar **sus propias** reservas (anti-IDOR). Si pide una ajena: 403. | 403 |
-| RN-11 | Las reservas no se borran: solo cambian de estado (trazabilidad). | — |
+| RN-01 | Solo un `teacher` crea cuentas `student`, y solo en **sus** cursos. El `username` es único. Los datos del estudiante se limitan a nombre + inicial y `username`. | 403 / 409 / 400 |
+| RN-02 | Un ejercicio es válido si: tema existente, nivel en rango, enunciado y explicación de 10–500 caracteres, exactamente `OPTIONS_PER_EXERCISE` opciones no vacías y distintas, `correct_option` dentro del rango. | 400 / 404 |
+| RN-03 | Estados de ejercicio: `draft → published → archived`. Solo se edita en `draft`. Solo los `published` aparecen en la práctica. `archived` es final. Cualquier otra transición → 409. | 409 |
+| RN-04 | Para iniciar una sesión, el tema debe tener al menos `MIN_PUBLISHED_TO_PRACTICE` ejercicios publicados. Un estudiante tiene como máximo **una** sesión `in_progress` por tema. El nivel inicial es el `final_level` de su última sesión completada en ese tema, o `MIN_LEVEL` si no tiene. | 409 / 404 |
+| RN-05 | **Siguiente pregunta:** un ejercicio `published` del tema, del `current_level`, que no se haya usado en la sesión. Si no queda ninguno en ese nivel, se usa el nivel más cercano disponible. La respuesta **nunca** incluye `correct_option` ni `explanation`. Si ya hay una pregunta pendiente, se devuelve la misma (no se "salta" preguntas pidiendo otra). | 409 si la sesión no está `in_progress` |
+| RN-06 | **Responder:** solo el dueño de la sesión, solo la pregunta pendiente (`current_exercise_id`) y solo una vez. La respuesta devuelve `isCorrect`, `correctOption` y `explanation`. El intento es **inmutable**. | 403 / 409 / 400 |
+| RN-07 | **Adaptación de dificultad:** `STREAK_TO_LEVEL_UP` aciertos seguidos → sube un nivel (máx. `MAX_LEVEL`); `STREAK_TO_LEVEL_DOWN` errores seguidos → baja un nivel (mín. `MIN_LEVEL`). Al cambiar de nivel, las dos rachas vuelven a 0. *(Se implementa en la Parte 2 del taller con `/tdd`; en la Parte 1 el nivel se mantiene fijo.)* | — |
+| RN-08 | La sesión pasa a `completed` al responder `PRACTICE_SESSION_SIZE` preguntas o cuando no quedan ejercicios disponibles. Se guarda `final_level` y `needs_reinforcement = (aciertos / respondidas × 100) < REINFORCEMENT_THRESHOLD_PERCENT`. | — |
+| RN-09 | **Anti-IDOR:** un `student` solo ve sus sesiones y su progreso; un `teacher` solo ve estudiantes de **sus** cursos. Acceso a recurso ajeno → 403. | 403 |
+| RN-10 | **Protección de menores:** solo datos ficticios en desarrollo y pruebas; la API nunca devuelve `password_hash`; los logs no registran respuestas ni nombres de estudiantes; las observaciones privadas del docente sobre un estudiante se guardarán cifradas (AES-256-GCM, Parte 2). | — |
+| RN-11 | Nada se borra físicamente: los ejercicios se archivan y las sesiones e intentos se conservan (trazabilidad del progreso). | — |
 
-## 6. Diagrama de estados de una reserva
+## 6. Diagramas de estados
 
 ```mermaid
 stateDiagram-v2
-    [*] --> pending: student crea solicitud
-    pending --> approved: lab_manager aprueba (RN-07, re-verifica RN-05)
-    pending --> rejected: lab_manager rechaza con motivo (RN-08)
-    pending --> cancelled: student cancela (RN-09)
-    approved --> cancelled: student cancela con ≥ 2 h de anticipación (RN-09)
-    rejected --> [*]
-    cancelled --> [*]
-    approved --> [*]
+    direction LR
+    state "Ejercicio" as E {
+        [*] --> draft: teacher crea
+        draft --> draft: teacher edita
+        draft --> published: teacher publica (RN-02 válido)
+        published --> archived: teacher archiva
+        archived --> [*]
+    }
 ```
 
-Transiciones **no permitidas** (responder 409): cualquier cambio desde `rejected` o
-`cancelled`; aprobar/rechazar algo que no esté `pending`; cancelar dos veces.
+```mermaid
+stateDiagram-v2
+    direction LR
+    state "Sesión de práctica" as S {
+        [*] --> in_progress: student inicia (RN-04)
+        in_progress --> in_progress: pide pregunta (RN-05) / responde (RN-06, RN-07)
+        in_progress --> completed: 10 respuestas o sin ejercicios (RN-08)
+        completed --> [*]
+    }
+```
 
-## 7. Casos de uso
+## 7. Historias de usuario (Product Backlog — borrador)
 
-### CU-01 Registrarse e iniciar sesión (student)
-- **Flujo normal:** el estudiante envía nombre, email y contraseña → se crea con rol `student` → recibe JWT.
-- **Alternativos:** email repetido → 409; datos inválidos → 400; credenciales incorrectas en login → 401 (mismo mensaje para email inexistente y contraseña mala).
+Prioridad MoSCoW. **Sprint 1 = HU-01, HU-02 y HU-03** (el incremento pequeño que pide el proyecto).
 
-### CU-02 Consultar disponibilidad (student, lab_manager)
-- **Flujo normal:** el usuario elige laboratorio y fecha → ve las franjas ocupadas (`approved`) del día.
-- **Alternativos:** laboratorio inexistente → 404; fecha con formato inválido → 400.
+### HU-01 Iniciar sesión — *Must* — Sprint 1
+Como **docente o estudiante**, quiero iniciar sesión con mi usuario, para ver solo lo que me corresponde.
+- Dado un docente con email y contraseña correctos, cuando inicia sesión, entonces entra a su panel de docente.
+- Dado un estudiante con `username` y contraseña correctos, cuando inicia sesión, entonces entra a sus temas.
+- Dadas credenciales incorrectas, entonces ve "Credenciales inválidas" sin saber cuál dato falló (401).
 
-### CU-03 Solicitar reserva (student)
-- **Flujo normal:** elige laboratorio, fecha, hora inicio/fin, número de asistentes y propósito → se valida RN-01 a RN-06 → se crea en `pending`.
-- **Alternativos:** horario fuera de rango (400), excede capacidad (400), laboratorio inactivo (400), choque con una aprobada (409), demasiadas reservas activas (409).
+### HU-02 Practicar con retroalimentación inmediata — *Must* — Sprint 1
+Como **estudiante**, quiero practicar un tema y saber al instante si acerté y por qué, para reforzar a mi ritmo sin esperar la corrección del docente.
+- Dado un tema con al menos 5 ejercicios publicados, cuando inicio práctica, entonces recibo la primera pregunta **sin** la respuesta correcta.
+- Cuando respondo, entonces veo si acerté, cuál era la correcta y la explicación.
+- No puedo responder dos veces la misma pregunta ni pedir otra pregunta para saltarme una.
+- Al responder 10 preguntas veo mi resumen: aciertos, porcentaje y nivel alcanzado.
 
-### CU-04 Revisar solicitudes (lab_manager)
-- **Flujo normal:** el encargado lista las `pending` (filtro por laboratorio/fecha) → aprueba una → pasa a `approved`, se guarda `reviewed_by`.
-- **Alternativos:** al aprobar, ya existe una aprobada que se solapa → 409 y la reserva sigue `pending`; rechaza sin motivo → 400; la reserva ya no está `pending` → 409.
+### HU-03 Ver quién necesita refuerzo — *Must* — Sprint 1
+Como **docente**, quiero ver por estudiante y por tema el porcentaje de aciertos y una alerta de "necesita refuerzo", para dedicar mi tiempo a quienes más lo necesitan.
+- Veo solo los estudiantes de mis cursos (un estudiante de otro curso → 403).
+- Un estudiante con última sesión del tema por debajo del 60 % aparece marcado "necesita refuerzo".
+- Un estudiante sin sesiones aparece como "sin práctica".
 
-### CU-05 Ver mis reservas (student)
-- **Flujo normal:** lista sus reservas ordenadas por fecha, con filtro opcional por estado.
-- **Alternativo:** intenta ver `/reservations/:id` de otro estudiante → 403.
+### HU-04 Dificultad adaptativa — *Must* — Sprint 2 (Parte 2 del taller, con `/tdd`)
+Como **estudiante**, quiero que la dificultad suba cuando acierto seguido y baje cuando fallo, para practicar a mi nivel. (RN-07)
 
-### CU-06 Cancelar reserva (student) — Parte 2
-- **Flujo normal:** cancela una reserva propia `pending` o `approved` con ≥ 2 h de anticipación → `cancelled`.
-- **Alternativos:** reserva ajena → 403; faltan menos de 2 h → 409; ya cancelada/rechazada → 409.
+### HU-05 Crear y publicar ejercicios — *Should* — Sprint 2
+Como **docente**, quiero crear ejercicios en borrador, revisarlos y publicarlos, para adaptar la práctica a lo que avanzo en clase. (RN-02, RN-03)
 
-### CU-07 Gestionar laboratorios (lab_manager)
-- **Flujo normal:** crea un laboratorio o lo desactiva.
-- **Alternativos:** nombre repetido → 409; capacidad fuera de rango → 400; un `student` lo intenta → 403.
+### HU-06 Crear cuentas de mis estudiantes — *Should* — Sprint 2
+Como **docente**, quiero crear las cuentas de mis estudiantes con nombre + inicial y un usuario, para que puedan entrar sin usar correo personal. (RN-01)
 
-## 8. Datos semilla (desarrollo)
+### HU-07 Ver mi progreso — *Could* — Sprint 3
+Como **estudiante**, quiero ver mi porcentaje de aciertos por tema en el tiempo, para notar mi avance.
 
-| Usuario | Email | Contraseña | Rol |
-|---|---|---|---|
-| Ing. Carla Mendoza | carla.mendoza@labreserva.test | manager123 | lab_manager |
-| Ana Quispe | ana.quispe@labreserva.test | student123 | student |
-| Luis Mamani | luis.mamani@labreserva.test | student123 | student |
+### HU-08 Observaciones privadas cifradas — *Could* — Sprint 3
+Como **docente**, quiero anotar observaciones privadas de un estudiante, guardadas cifradas, para dar seguimiento sin exponer datos de un menor. (RN-10)
 
-Laboratorios: "Lab Computación 1" (30), "Lab Redes 2" (20), "Lab Electrónica" (15, inactivo).
-Las contraseñas semilla son **solo para desarrollo** y no deben usarse fuera de local.
+## 8. Requisitos no funcionales (borrador; validar con el colegio)
 
-## 9. Fuera de alcance (por ahora)
+| ID | Requisito |
+|---|---|
+| RNF-01 Seguridad | Autenticación JWT con expiración corta, autorización por rol en cada endpoint, anti-IDOR (RN-09), contraseñas con bcrypt, SQL parametrizado, cabeceras de seguridad y límite de intentos de login. |
+| RNF-02 Privacidad de menores | Minimización de datos (§3), solo datos ficticios fuera de producción, nada de datos reales en prompts de IA, cifrado de observaciones (RN-10). |
+| RNF-03 Conectividad limitada | Cada pregunta y respuesta es una petición pequeña (< 5 KB). El frontend carga en un celular de gama baja con 3G; sin librerías pesadas ni imágenes obligatorias. |
+| RNF-04 Accesibilidad | Diseño mobile-first, texto legible (≥ 16 px), botones grandes, contraste AA, navegable con teclado, mensajes en español claro. |
+| RNF-05 Calidad | Pruebas automatizadas de cada regla RN; pipeline en verde antes de integrar a `main`. |
 
-Reservas recurrentes, notificaciones por correo, reservas de equipos individuales,
-múltiples encargados por laboratorio con permisos distintos.
+## 9. Datos semilla (desarrollo) — **todos ficticios**
+
+| Usuario | Login | Contraseña | Rol | Curso |
+|---|---|---|---|---|
+| Prof. Rosa Vargas | rosa.vargas@refuerza.test | docente123 | teacher | 3ro de Secundaria A |
+| Prof. Jorge Paz | jorge.paz@refuerza.test | docente123 | teacher | 4to de Secundaria B |
+| Ana Q. | `ana.q` | estudiante123 | student | 3ro A |
+| Luis M. | `luis.m` | estudiante123 | student | 3ro A |
+| Sofía C. | `sofia.c` | estudiante123 | student | 4to B |
+
+Temas: Matemáticas → "Fracciones" y "Ecuaciones lineales". Cada uno con **5 ejercicios
+publicados por nivel** (15 por tema), de opción múltiple, con explicación.
+Las contraseñas semilla son **solo para desarrollo local**.
+
+## 10. Fuera de alcance (por ahora)
+
+Ejercicios de respuesta abierta, recomendaciones con IA dentro de la app, acceso de padres
+o tutores, notificaciones, modo sin conexión completo, varios docentes por curso.

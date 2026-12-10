@@ -1,24 +1,25 @@
-# Contrato de la API — LabReserva
+# Contrato de la API — Refuerza
 
-Base URL: `http://localhost:3001/api` · Formato: JSON · Fechas `YYYY-MM-DD`, horas `HH:MM`
-(zona `America/La_Paz`). Reglas de negocio (RN-xx) en `docs/dominio.md`.
+Base URL: `http://localhost:3001/api` · Formato: JSON · Fechas ISO 8601 (UTC en la API;
+la interfaz muestra `America/La_Paz`). Reglas de negocio (RN-xx) en `docs/dominio.md`.
 
 > Este contrato manda. Si el código y este archivo no coinciden, se corrige el código
 > o se actualiza este archivo **en el mismo commit**, nunca se deja la diferencia.
+> Las rutas marcadas **Sprint 2** no se implementan en el Sprint 1.
 
 ## Convenciones
 
 ### Autenticación
-Todas las rutas, salvo `/health`, `/auth/register` y `/auth/login`, requieren:
+Todas las rutas, salvo `/health` y `/auth/login`, requieren:
 ```
 Authorization: Bearer <jwt>
 ```
-El JWT contiene `{ sub: <userId>, role }`. (En la Parte 2 se puede migrar a cookie HttpOnly;
-si se hace, actualizar esta sección.)
+El JWT contiene `{ sub: <userId>, role }`. No incluye nombre, curso ni ningún otro dato del
+estudiante.
 
 ### Formato de error (único para toda la API)
 ```json
-{ "error": "Mensaje legible en español", "details": [ { "field": "date", "message": "Formato inválido" } ] }
+{ "error": "Mensaje legible en español", "details": [ { "field": "chosenOption", "message": "Debe estar entre 0 y 3" } ] }
 ```
 `details` es opcional (solo en errores de validación). **Nunca** se devuelve stack trace,
 SQL ni mensajes internos de SQLite.
@@ -28,35 +29,46 @@ SQL ni mensajes internos de SQLite.
 |---|---|
 | 200 | Lectura o cambio de estado correcto |
 | 201 | Recurso creado |
-| 400 | Validación fallida (formato, rango, campos faltantes, RN-01..RN-04, RN-08) |
+| 400 | Validación fallida (formato, rango, campos faltantes, RN-02) |
 | 401 | Sin token, token inválido, manipulado o expirado; credenciales incorrectas |
-| 403 | Autenticado pero sin permiso: rol incorrecto o recurso ajeno (RN-10) |
+| 403 | Autenticado pero sin permiso: rol incorrecto o recurso ajeno (RN-09) |
 | 404 | Recurso inexistente o ruta no encontrada |
-| 409 | Conflicto de negocio: email duplicado, solape (RN-05), límite (RN-06), transición de estado inválida |
+| 409 | Conflicto de negocio: username duplicado, transición de estado inválida, sesión ya activa, pregunta ya respondida, tema sin ejercicios suficientes |
 | 429 | Demasiados intentos (rate limiting, Parte 2) |
 | 500 | Error inesperado (mensaje genérico) |
 
-### Objeto `Reservation` (respuesta)
+La API responde en **camelCase**; la base de datos usa **snake_case**. La conversión se hace
+en `models/`, nunca en `controllers/`.
+
+### Objetos de respuesta
+
+`User` (nunca incluye `passwordHash`):
 ```json
-{
-  "id": 12,
-  "studentId": 2,
-  "studentName": "Ana Quispe",
-  "labId": 1,
-  "labName": "Lab Computación 1",
-  "date": "2026-12-15",
-  "startTime": "09:00",
-  "endTime": "10:30",
-  "attendees": 12,
-  "purpose": "Práctica de SQL — Base de Datos I",
-  "status": "pending",
-  "rejectionReason": null,
-  "reviewedBy": null,
-  "createdAt": "2026-12-10T14:20:00.000Z"
-}
+{ "id": 3, "role": "student", "displayName": "Ana Q.", "username": "ana.q", "courseId": 1 }
 ```
-La API responde en **camelCase**; la base de datos usa **snake_case**. La conversión
-se hace en `models/` (o en un mapper), nunca en `controllers/`.
+Para `teacher`: `{ "id": 1, "role": "teacher", "displayName": "Prof. Rosa Vargas", "email": "rosa.vargas@refuerza.test" }`.
+
+`Question` (lo que ve el estudiante **antes** de responder; sin `correctOption` ni `explanation`):
+```json
+{ "exerciseId": 17, "topicId": 1, "level": 2, "statement": "¿Cuánto es 1/2 + 1/4?",
+  "options": ["2/6", "3/4", "1/8", "2/4"], "number": 4, "total": 10 }
+```
+
+`Session`:
+```json
+{ "id": 9, "studentId": 3, "topicId": 1, "topicName": "Fracciones", "status": "in_progress",
+  "currentLevel": 2, "answeredCount": 3, "correctCount": 2, "total": 10,
+  "finalLevel": null, "needsReinforcement": null,
+  "startedAt": "2026-12-10T15:00:00.000Z", "completedAt": null }
+```
+
+`Exercise` (solo para `teacher`):
+```json
+{ "id": 17, "topicId": 1, "level": 2, "statement": "¿Cuánto es 1/2 + 1/4?",
+  "options": ["2/6", "3/4", "1/8", "2/4"], "correctOption": 1,
+  "explanation": "Se convierte 1/2 en 2/4 y se suma: 2/4 + 1/4 = 3/4.",
+  "status": "published", "createdBy": 1 }
+```
 
 ---
 
@@ -64,118 +76,132 @@ se hace en `models/` (o en un mapper), nunca en `controllers/`.
 
 ### `GET /health` — público
 `200` → `{ "status": "ok", "db": "ok", "timestamp": "..." }`
-`503` → `{ "status": "error", "db": "unreachable" }` si SQLite no responde.
+`503` → `{ "status": "error", "db": "unreachable" }` si SQLite no responde (se verifica con una consulta real).
 
 ## Autenticación
 
-### `POST /auth/register` — público
-```json
-{ "name": "Ana Quispe", "email": "ana@uni.edu", "password": "minimo8chars" }
-```
-Siempre crea rol `student`; un campo `role` en el body se **ignora**.
-`201` → `{ "token": "<jwt>", "user": { "id": 2, "name": "Ana Quispe", "email": "ana@uni.edu", "role": "student" } }`
-Errores: `400` validación · `409` email ya registrado.
-
 ### `POST /auth/login` — público
 ```json
-{ "email": "ana@uni.edu", "password": "minimo8chars" }
+{ "login": "ana.q", "password": "estudiante123" }
 ```
-`200` → igual que register. `401` → `{ "error": "Credenciales inválidas" }` (mismo mensaje
-si el email no existe o la contraseña es incorrecta).
+`login` es el email (docente) o el `username` (estudiante).
+`200` → `{ "token": "<jwt>", "user": { ...User } }`
+`400` datos faltantes · `401` → `{ "error": "Credenciales inválidas" }` (mismo mensaje si el usuario no existe o la contraseña es incorrecta).
+
+No existe `POST /auth/register` (RN-01).
 
 ### `GET /auth/me` — autenticado
-`200` → `{ "user": { "id", "name", "email", "role" } }` · `401`.
+`200` → `{ "user": { ...User } }` · `401`.
 
-## Laboratorios
+## Temas
 
-| Método | Ruta | Acceso | Descripción |
-|---|---|---|---|
-| GET | `/labs` | autenticado | Lista laboratorios activos (`lab_manager` puede pasar `?includeInactive=true`) |
-| GET | `/labs/:id/availability?date=YYYY-MM-DD` | autenticado | Franjas ocupadas (`approved`) del día |
-| POST | `/labs` | lab_manager | Crear laboratorio |
-| PATCH | `/labs/:id` | lab_manager | Editar `name`, `location`, `capacity`, `isActive` |
-
-### `GET /labs`
-`200` → `{ "labs": [ { "id": 1, "name": "Lab Computación 1", "location": "Bloque A, piso 2", "capacity": 30, "isActive": true } ] }`
-
-### `GET /labs/:id/availability?date=2026-12-15`
+### `GET /topics` — autenticado
+Solo temas con al menos `MIN_PUBLISHED_TO_PRACTICE` ejercicios publicados.
 `200` →
 ```json
-{ "labId": 1, "date": "2026-12-15", "openingTime": "07:00", "closingTime": "21:00",
-  "busy": [ { "startTime": "09:00", "endTime": "10:30" } ] }
+{ "topics": [ { "id": 1, "subject": "math", "name": "Fracciones", "publishedCount": 15 } ] }
 ```
-Errores: `400` fecha inválida · `404` laboratorio inexistente.
 
-### `POST /labs` (lab_manager)
-```json
-{ "name": "Lab Redes 3", "location": "Bloque C, piso 3", "capacity": 20 }
-```
-`201` → `{ "lab": { ... } }` · `400` · `403` · `409` nombre repetido.
-
-### `PATCH /labs/:id` (lab_manager)
-Body parcial con cualquiera de `name`, `location`, `capacity`, `isActive`.
-`200` → `{ "lab": { ... } }` · `400` · `403` · `404` · `409`.
-
-## Reservas
+## Práctica (student) — Sprint 1
 
 | Método | Ruta | Acceso | Descripción |
 |---|---|---|---|
-| POST | `/reservations` | student | Solicitar reserva (queda `pending`) |
-| GET | `/reservations/mine` | student | Mis reservas (`?status=` opcional) |
-| GET | `/reservations` | lab_manager | Todas (`?status=&labId=&date=` opcionales) |
-| GET | `/reservations/:id` | dueño o lab_manager | Detalle |
-| PATCH | `/reservations/:id/approve` | lab_manager | `pending` → `approved` |
-| PATCH | `/reservations/:id/reject` | lab_manager | `pending` → `rejected` |
-| PATCH | `/reservations/:id/cancel` | student dueño | `pending`/`approved` → `cancelled` (Parte 2) |
+| POST | `/practice-sessions` | student | Inicia sesión de práctica (RN-04) |
+| GET | `/practice-sessions/:id` | dueño o teacher del curso | Estado/resumen de la sesión |
+| GET | `/practice-sessions/:id/next` | dueño | Pregunta actual o siguiente (RN-05) |
+| POST | `/practice-sessions/:id/answers` | dueño | Responde la pregunta pendiente (RN-06, RN-08) |
+| GET | `/practice-sessions/mine` | student | Mis sesiones (`?topicId=` opcional) |
 
-### `POST /reservations` (student)
+### `POST /practice-sessions`
 ```json
-{ "labId": 1, "date": "2026-12-15", "startTime": "09:00", "endTime": "10:30",
-  "attendees": 12, "purpose": "Práctica de SQL — Base de Datos I" }
+{ "topicId": 1 }
 ```
-`201` → `{ "reservation": { ...Reservation, "status": "pending" } }`
+`201` → `{ "session": { ...Session, "status": "in_progress" } }`
 
 | Error | Código | Ejemplo de `error` |
 |---|---|---|
-| Campo faltante / formato | 400 | `"Datos inválidos"` + `details` |
-| Fecha pasada o > 30 días (RN-01) | 400 | `"La fecha debe estar entre hoy y 30 días adelante"` |
-| Horario fuera de rango / duración (RN-02) | 400 | `"El horario debe estar entre 07:00 y 21:00 en bloques de 30 minutos"` |
-| Excede capacidad (RN-03) | 400 | `"El laboratorio admite como máximo 20 personas"` |
-| Laboratorio inactivo (RN-04) | 400 | `"El laboratorio no está disponible"` |
-| Laboratorio inexistente (RN-04) | 404 | `"Laboratorio no encontrado"` |
-| Solape con aprobada (RN-05) | 409 | `"El laboratorio ya está reservado en ese horario"` |
-| Límite de reservas activas (RN-06) | 409 | `"Alcanzaste el máximo de 3 reservas activas"` |
-| Rol `lab_manager` intenta crear | 403 | `"No tienes permiso para esta acción"` |
+| `topicId` faltante o inválido | 400 | `"Datos inválidos"` + `details` |
+| Tema inexistente | 404 | `"Tema no encontrado"` |
+| Tema con menos de 5 ejercicios publicados | 409 | `"Este tema todavía no tiene ejercicios suficientes"` |
+| Ya hay una sesión en curso del tema | 409 | `"Ya tienes una práctica en curso de este tema"` + `"sessionId"` en el cuerpo |
+| Rol `teacher` | 403 | `"No tienes permiso para esta acción"` |
 
-### `GET /reservations/mine` (student)
-`200` → `{ "reservations": [ ...Reservation ] }` ordenadas por `date`, `startTime` ascendente.
+### `GET /practice-sessions/:id/next`
+`200` → `{ "question": { ...Question } }`
+Si ya había una pregunta pendiente, devuelve **la misma**.
+Errores: `403` sesión ajena · `404` · `409` sesión `completed`.
 
-### `GET /reservations` (lab_manager)
-`200` → `{ "reservations": [ ... ] }` · `403` si es `student`.
-
-### `GET /reservations/:id`
-`200` → `{ "reservation": { ... } }` · `403` si es de otro estudiante (RN-10) · `404`.
-
-### `PATCH /reservations/:id/approve` (lab_manager)
-Sin body. `200` → `{ "reservation": { ..., "status": "approved", "reviewedBy": 1 } }`
-Errores: `403` · `404` · `409` no está `pending` · `409` solape con otra aprobada (RN-07).
-
-### `PATCH /reservations/:id/reject` (lab_manager)
+### `POST /practice-sessions/:id/answers`
 ```json
-{ "reason": "El laboratorio estará en mantenimiento" }
+{ "exerciseId": 17, "chosenOption": 1 }
 ```
-`200` → `{ "reservation": { ..., "status": "rejected", "rejectionReason": "..." } }`
-Errores: `400` sin motivo (RN-08) · `403` · `404` · `409` no está `pending`.
+`200` →
+```json
+{ "isCorrect": true, "correctOption": 1,
+  "explanation": "Se convierte 1/2 en 2/4 y se suma: 2/4 + 1/4 = 3/4.",
+  "session": { ...Session } }
+```
+Si con esta respuesta la sesión termina, `session.status` es `completed` y trae `finalLevel` y
+`needsReinforcement`.
 
-### `PATCH /reservations/:id/cancel` (student dueño) — Parte 2
-Sin body. `200` → `{ "reservation": { ..., "status": "cancelled" } }`
-Errores: `403` ajena · `404` · `409` estado no cancelable · `409` faltan menos de 2 h (RN-09).
+| Error | Código |
+|---|---|
+| `chosenOption` fuera de 0..3 o faltante | 400 |
+| Sesión ajena | 403 |
+| Sesión o ejercicio inexistente | 404 |
+| `exerciseId` no es la pregunta pendiente, ya fue respondida o la sesión está `completed` | 409 |
+
+### `GET /practice-sessions/mine`
+`200` → `{ "sessions": [ ...Session ] }` ordenadas de la más reciente a la más antigua.
+
+## Panel del docente — Sprint 1
+
+### `GET /courses/mine` — teacher
+`200` → `{ "courses": [ { "id": 1, "name": "3ro de Secundaria A", "studentCount": 2 } ] }`
+
+### `GET /courses/:id/progress?topicId=` — teacher dueño del curso
+Por cada estudiante del curso, su situación en el tema (última sesión completada):
+```json
+{ "courseId": 1, "topicId": 1, "students": [
+  { "studentId": 3, "displayName": "Ana Q.", "status": "needs_reinforcement",
+    "lastAccuracyPercent": 40, "lastLevel": 1, "completedSessions": 2,
+    "lastPracticeAt": "2026-12-10T15:20:00.000Z" },
+  { "studentId": 4, "displayName": "Luis M.", "status": "no_practice",
+    "lastAccuracyPercent": null, "lastLevel": null, "completedSessions": 0, "lastPracticeAt": null }
+] }
+```
+`status`: `ok` | `needs_reinforcement` | `no_practice`. Orden: primero `needs_reinforcement`.
+Errores: `400` `topicId` faltante · `403` curso ajeno o rol `student` · `404`.
+
+## Ejercicios (teacher) — Sprint 2
+
+| Método | Ruta | Descripción |
+|---|---|---|
+| GET | `/exercises?topicId=&status=` | Lista (con `correctOption` y `explanation`) |
+| POST | `/exercises` | Crea en `draft` (RN-02) |
+| PATCH | `/exercises/:id` | Edita (solo `draft`, RN-03) |
+| PATCH | `/exercises/:id/publish` | `draft → published` |
+| PATCH | `/exercises/:id/archive` | `published → archived` |
+
+Errores: `400` validación RN-02 · `403` rol `student` · `404` · `409` transición inválida.
+
+## Estudiantes (teacher) — Sprint 2
+
+### `POST /courses/:id/students`
+```json
+{ "displayName": "Carla R.", "username": "carla.r", "password": "temporal123" }
+```
+`201` → `{ "student": { ...User } }` · `400` · `403` curso ajeno · `409` username repetido.
 
 ## Ejemplo rápido (curl)
 ```bash
 TOKEN=$(curl -s -X POST http://localhost:3001/api/auth/login \
   -H 'Content-Type: application/json' \
-  -d '{"email":"ana.quispe@labreserva.test","password":"student123"}' | jq -r .token)
+  -d '{"login":"ana.q","password":"estudiante123"}' | jq -r .token)
 
-curl -s http://localhost:3001/api/labs -H "Authorization: Bearer $TOKEN"
+SESSION=$(curl -s -X POST http://localhost:3001/api/practice-sessions \
+  -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"topicId":1}' | jq -r .session.id)
+
+curl -s http://localhost:3001/api/practice-sessions/$SESSION/next -H "Authorization: Bearer $TOKEN"
 ```

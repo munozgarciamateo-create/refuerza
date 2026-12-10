@@ -2,7 +2,8 @@
 
 La guía original usa **OpenCode**. Este documento traduce cada paso a **Claude Code**
 sin cambiar los entregables, salvo dos nombres de carpeta (ver tabla). Proyecto de
-ejemplo: **LabReserva** (reservas de laboratorios).
+ejemplo: **Refuerza** (práctica personalizada para colegios de secundaria,
+Proyecto Integrador línea 2).
 
 > Antes de empezar: confirmen con el docente que pueden usar Claude Code en lugar de
 > OpenCode, sobre todo por la Parte 3.2 ("usando exclusivamente OpenCode") y la rúbrica,
@@ -55,7 +56,7 @@ CLAUDE.md                      ← importa AGENTS.md + reglas propias de Claude 
 .claude/commands/audit-sec.md  ← equivale a .opencode/commands/audit-sec.md
 .claude/settings.json          ← impide leer .env y hacer git push desde la IA
 .gitignore
-docs/dominio.md                ← actores, reglas RN-01..RN-11, estados, casos de uso
+docs/dominio.md                ← actores, reglas RN-01..RN-11, estados, historias de usuario
 docs/api.md                    ← contrato exacto de la API
 docs/prompts-log.md            ← plantilla de bitácora (llénala con iteraciones reales)
 ```
@@ -77,7 +78,7 @@ corresponden a db, models, services, controllers, routes y middleware.
 No edites nada.
 ```
 Detalle útil para la Parte 2: en MedApp, `POST /auth/register` acepta `role: "doctor"`.
-En LabReserva lo bloqueamos a propósito (RN en `docs/dominio.md` §2).
+En Refuerza no hay registro público: las cuentas de estudiantes las crea su docente (RN-01).
 
 ### 1.2 Kit de contexto
 Creen el repo nuevo, copien el kit, **revísenlo en equipo y ajústenlo** (constantes,
@@ -92,23 +93,23 @@ claude
 Un `/clear` entre módulos. En cada uno: plan mode → prompt de 5 bloques → revisar → aprobar → tests → commit.
 
 1. `db/` (migraciones + semilla) → 2. `utils/` (constants, errors, validators) →
-3. `models/` → 4. `services/` (auth, labs, reservations) → 5. `middleware/` →
+3. `models/` → 4. `services/` (auth, practice, progress) → 5. `middleware/` →
 6. `controllers/` + `routes/` → 7. frontend (store Pinia, api.js, vistas).
 
-Ejemplo para el servicio de reservas:
+Ejemplo para el servicio de práctica:
 ```
 [ROL] Actúa como ingeniero backend senior en Node.js + Express + better-sqlite3.
 
 [CONTEXTO] Revisa @docs/dominio.md y @docs/api.md respetando las reglas de AGENTS.md.
 
-[TAREA ATÓMICA] Propón el diseño de `backend/src/services/reservationService.js`
-para crear una reserva (RN-01 a RN-06) y aprobar/rechazar (RN-07, RN-08).
+[TAREA ATÓMICA] Propón el diseño de `backend/src/services/practice.service.js`
+para iniciar una sesión, entregar la siguiente pregunta y responder (RN-04 a RN-06, RN-08).
 
 [RESTRICCIONES]
 - Estamos en plan mode: no modifiques archivos todavía.
 - Cero dependencias de Express (`req`/`res`) en `services/`.
 - Usa las constantes de dominio.md §4; nada de números mágicos.
-- El solape es estricto: 10:00–11:00 y 11:00–12:00 NO chocan.
+- La pregunta que se entrega al estudiante nunca incluye correctOption ni explanation.
 
 [VERIFICACIÓN] Lista qué archivos se crearán, las firmas de las funciones y qué
 pruebas unitarias debemos escribir (incluye los casos límite).
@@ -127,12 +128,12 @@ mismo commit. Al final de la plantilla hay una lista de errores típicos que con
 
 ## 5. Parte 2 con Claude Code
 
-- **TDD:** sesión limpia (`/clear`) → `/tdd RN-09: cancelar solo con al menos 2 horas de anticipación`.
+- **TDD:** sesión limpia (`/clear`) → `/tdd RN-07: subir de nivel tras 3 aciertos seguidos y bajar tras 2 errores seguidos`.
   El comando se detiene después de la fase Red para que vean que los tests fallan. Guarden
   esa salida para `docs/qa-plan.md`.
 - **Auditoría:** plan mode → `/audit-sec`. Revisen a mano cada hallazgo, descarten falsos
-  positivos, agreguen riesgos del dominio (por ejemplo, un student que aprueba su propia
-  reserva o que ve las de otro) y armen la matriz de 6+ amenazas en `docs/security-plan.md`.
+  positivos, agreguen riesgos del dominio (por ejemplo, un docente que ve estudiantes de otro
+  curso o un estudiante que recibe la respuesta correcta antes de responder) y armen la matriz de 6+ amenazas en `docs/security-plan.md`.
 - **Hardening:** un control por sesión (anti-IDOR, JWT corto o cookie HttpOnly, `helmet`
   + `express-rate-limit` en `/auth/login`, validación de entradas), cada uno con su test en
   `backend/tests/security.test.js` (SE-01, SE-02, SE-03).
