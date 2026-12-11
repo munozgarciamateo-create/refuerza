@@ -1,155 +1,124 @@
-# Plan de Pruebas de Calidad — Refuerza
+# Plan de Pruebas — Refuerza
 
-Proyecto: **Refuerza — Práctica personalizada para colegios de secundaria**
-Versión del plan: **0.1** (borrador, Sprint 0)
-Última actualización: **2026-12-11**
+Proyecto: **Refuerza, una app para que estudiantes de secundaria practiquen y reciban ayuda a su ritmo**
+Versión: **0.1** (borrador del Sprint 0)
+Fecha: **2026-12-11**
 
-Stack: Vue 3 + Vite + Pinia (frontend) · Node.js + Express + SQLite / better-sqlite3 (backend) ·
-Vitest + Supertest + @vue/test-utils + jsdom (testing) · GitHub Actions + Docker (devops).
-
-Documentos relacionados: `docs/dominio.md` (reglas RN-01 a RN-11, historias HU-01 a HU-08),
-`docs/api.md` (contrato y códigos de respuesta), `AGENTS.md` (comandos de verificación).
+Herramientas: Vue (pantallas), Node.js con Express (servidor), SQLite (base de datos),
+Vitest y Supertest (pruebas automáticas) y GitHub Actions (revisión automática).
 
 ---
 
 ## 1. Objetivo
 
-Definir la estrategia de aseguramiento de calidad de Refuerza: los niveles de prueba, qué se
-prueba en cada uno y con qué herramienta. El plan sirve como guía para comprobar que el flujo
-principal (el estudiante practica un tema y recibe retroalimentación inmediata → el docente ve
-quién necesita refuerzo) funciona de extremo a extremo, con control de acceso por rol y
-protegiendo los datos de estudiantes menores de edad.
+Con este plan queremos asegurarnos de que la app hace bien lo más importante:
 
-Objetivos medibles:
+- que el estudiante pueda practicar un tema y sepa al momento si acertó y por qué,
+- que el profesor vea qué estudiantes necesitan más ayuda,
+- y que nadie vea información que no le corresponde, porque los usuarios son menores de edad.
 
-| ID | Objetivo | Cómo se comprueba |
-|----|----------|-------------------|
-| OBJ-01 | Cada regla de negocio de `docs/dominio.md` (RN-01 a RN-11) tiene al menos una prueba automatizada | Referencia `RN-xx` en el nombre del test |
-| OBJ-02 | Cada endpoint de `docs/api.md` tiene una prueba por cada código de estado documentado (200/201, 400, 401, 403, 404, 409) | Pruebas de integración con Supertest |
-| OBJ-03 | Los valores límite se prueban en el borde exacto y a ambos lados (ej. 60 % de aciertos no necesita refuerzo, 59,5 % sí; 0 respuestas no da `NaN`) | Pruebas unitarias de `utils/` y `services/` |
-| OBJ-04 | Ninguna respuesta al estudiante incluye `correctOption` ni `explanation` antes de que responda | Prueba de integración de `GET /practice-sessions/:id/next` |
-| OBJ-05 | Ningún usuario accede a recursos ajenos: un estudiante no ve sesiones de otro y un docente no ve cursos ajenos (anti-IDOR) | Pruebas de integración y `security.test.js` (SE-02) |
-| OBJ-06 | Ninguna respuesta de error expone stack, SQL ni `password_hash` | Pruebas del middleware de errores |
-| OBJ-07 | Las suites de backend y frontend pasan al 100 % y el build compila en cada push y pull request | Pipeline CI (`.github/workflows/ci.yml`) |
+Lo que queremos lograr:
+
+| # | Qué queremos lograr | Cómo lo revisamos |
+|---|---------------------|-------------------|
+| 1 | Cada regla de la app tiene al menos una prueba | Las reglas están en `docs/dominio.md` (RN-01 a RN-11) y cada prueba dice qué regla revisa |
+| 2 | Cuando la app responde con un error, es el error correcto | Comparamos cada respuesta con lo que dice `docs/api.md` |
+| 3 | Los casos en el límite funcionan bien | Por ejemplo: con 60 % de aciertos el estudiante está bien, pero con 59,5 % necesita ayuda. Y si todavía no respondió nada, la app no se rompe |
+| 4 | El estudiante no ve la respuesta correcta antes de contestar | Una prueba revisa que la pregunta llegue sin la respuesta |
+| 5 | Cada persona ve solo lo suyo | Un estudiante no puede ver las prácticas de otro, y un profesor no puede ver otros cursos |
+| 6 | Los mensajes de error no muestran información interna | Una prueba revisa que no aparezcan datos técnicos ni contraseñas |
+| 7 | Todas las pruebas pasan antes de juntar cambios | GitHub las corre solas cada vez que subimos código |
 
 ## 2. Alcance
 
-### Dentro del alcance
+### Lo que sí vamos a probar
 
-- **Base de datos** (`backend/src/db/`): migraciones, restricciones (CHECK, FOREIGN KEY, UNIQUE),
-  semilla ficticia idempotente controlada por `SEED_DEMO_DATA`.
-- **Reglas y utilidades** (`backend/src/utils/`): constantes, errores de negocio, validadores de
-  ejercicio (RN-02), respuesta (RN-06), usuario (RN-01), porcentaje de aciertos y umbral de refuerzo (RN-08).
-- **Autenticación y autorización**: JWT (solo HS256, expiración), control de acceso por rol
-  (`teacher` / `student`), login por email o `username` (HU-01). No existe registro público.
-- **Práctica** (HU-02): iniciar sesión de práctica (RN-04), siguiente pregunta (RN-05), responder
-  con retroalimentación inmediata (RN-06), cierre de la sesión y cálculo de refuerzo (RN-08).
-- **Panel del docente** (HU-03): progreso por curso y tema, alerta "necesita refuerzo", anti-IDOR (RN-09).
-- **Comportamiento de la API**: códigos HTTP, formato único de error `{ error, details? }`,
-  `GET /api/health` con verificación real de SQLite, cabeceras de seguridad (helmet) y CORS.
-- **Frontend**: vistas de Login, temas, práctica, resumen y panel docente; stores de Pinia;
-  cliente Axios (`services/api.js`); protección de rutas por rol.
-- **Seguridad**: pruebas SE-01 a SE-03 de la Parte 2 del taller (token manipulado o expirado, IDOR/RBAC, SQLi y XSS).
-- **Requisitos no funcionales verificables**: accesibilidad básica (RNF-04) y tamaño de las
-  respuestas para conexiones lentas (RNF-03).
-- **DevOps**: pipeline CI (tests, lint, `npm audit`, SAST) y despliegue automático.
+- **La base de datos:** que se guarde bien la información y que no se acepten datos incorrectos.
+- **Las reglas de la app:** por ejemplo, cuántas preguntas tiene una práctica o cuándo un estudiante necesita ayuda.
+- **El inicio de sesión:** que cada persona entre con su usuario y vea solo lo que le toca según sea estudiante o profesor.
+- **La práctica:** empezar una práctica, recibir una pregunta, responderla y ver si acertó, con la explicación.
+- **El panel del profesor:** ver a sus estudiantes y saber quién necesita refuerzo.
+- **Las pantallas:** inicio de sesión, temas, práctica, resumen y panel del profesor.
+- **La seguridad:** que no se pueda entrar con una sesión falsa ni ver datos de otros.
+- **Que sea fácil de usar:** que funcione en un celular, con el teclado y con internet lento.
+- **La revisión automática:** que GitHub corra todas las pruebas cada vez que subimos código.
 
-### Fuera del alcance
+### Lo que no vamos a probar por ahora
 
-- Dificultad adaptativa por rachas (RN-07, HU-04): entra en el alcance en el Sprint 2, cuando se implemente con `/tdd`.
-- Creación de ejercicios y de cuentas de estudiantes (HU-05, HU-06), progreso del estudiante (HU-07)
-  y observaciones cifradas (HU-08): planificadas para sprints posteriores.
-- Pruebas de rendimiento y estrés a escala (aplicación académica con SQLite).
-- Pruebas de penetración completas y cumplimiento normativo formal de protección de datos.
-- Compatibilidad con navegadores antiguos (se valida en navegadores modernos de escritorio y móvil).
-- Pruebas con datos reales de estudiantes: **todas las pruebas usan solo datos ficticios** (`AGENTS.md`, Privacidad de Menores).
+- **Que la dificultad cambie según cómo le va al estudiante:** todavía no la construimos; la probaremos en el siguiente sprint.
+- **Crear ejercicios, crear cuentas de estudiantes y otras funciones:** están planeadas para más adelante.
+- **Muchísimos usuarios al mismo tiempo:** es un proyecto académico, no lo necesitamos.
+- **Datos reales de estudiantes:** nunca. Todas las pruebas usan datos inventados para cuidar a los menores.
 
-<!-- Pendiente: 3. Componentes bajo prueba, y secciones 5 a 13 (herramientas, matriz de casos,
-cobertura, criterios de entrada y salida, gestión de defectos, entornos, CI/CD, riesgos, roles). -->
+<!-- Pendiente: 3. Partes de la app que se prueban, y secciones 5 a 13. -->
 
 ## 4. Estrategia de pruebas
 
-Se aplican los siguientes niveles, de menor a mayor alcance. Estado: **Hecho** = existe y pasa;
-**Sprint 1 / Parte 2 / Parte 3** = cuándo se incorpora.
+Probamos de lo más pequeño a lo más grande: primero cada pieza por separado y después todo junto.
+Al lado de cada punto indicamos si **ya está hecho** o **cuándo** lo vamos a hacer.
 
-### 4.1 Pruebas unitarias
+### 4.1 Pruebas de cada pieza por separado (unitarias)
 
-Prueban funciones aisladas, sin servidor HTTP. La base de datos es SQLite `:memory:`, creada
-de cero en cada prueba.
+Revisamos funciones sueltas, sin abrir la app completa.
 
-- **Backend — utilidades** (Hecho): `validators.test.js`, `errors.test.js`, `config.test.js`.
-  Cubren límites exactos: `chosenOption` −1, 0, 3 y 4; textos de 9, 10, 500 y 501 caracteres;
-  opciones repetidas; porcentaje con 0 respuestas; umbral de refuerzo en 60 % y 59,5 %.
-- **Backend — base de datos** (Hecho): `db.test.js`. Tablas, migraciones re-ejecutables, semilla
-  idempotente, contraseñas con bcrypt y cada restricción (CHECK, FOREIGN KEY, UNIQUE, una sola
-  sesión `in_progress` por tema).
-- **Backend — servicios** (Sprint 1): `auth.service`, `practice.service`, `progress.service`,
-  con un caso por regla RN y por caso borde de `docs/dominio.md`.
-- **Frontend — stores de Pinia** (Sprint 1): `auth`, `practice` y `teacher`, con el cliente `api` simulado (mock).
+- **Ya está hecho:** las validaciones (por ejemplo, que una respuesta sea una opción válida), el cálculo
+  del porcentaje de aciertos, cuándo un estudiante necesita ayuda y las reglas de la base de datos.
+- **En el Sprint 1:** la lógica de iniciar sesión, practicar y ver el progreso.
 
-### 4.2 Pruebas de integración (API)
+Cada prueba usa una base de datos de prueba que se crea y se borra sola, así ninguna prueba afecta a otra.
 
-Prueban la cadena completa ruta → middleware → controlador → servicio → modelo → SQLite con
-**Supertest** sobre la app Express, base `:memory:` y la semilla ficticia (`tests/setup.js` fija
-`DB_FILE=':memory:'`, un `JWT_SECRET` de prueba y `SEED_DEMO_DATA=true`).
+### 4.2 Pruebas de las piezas juntas (integración)
 
-- **Middleware y salud** (Hecho): `auth.middleware.test.js` (sin token, token manipulado, otro
-  secreto, `alg: none`, expirado, rol incorrecto), `error.middleware.test.js` (400/403/404/409/500,
-  JSON mal formado, logs sin body ni tokens) y `health.test.js` (200, 503 si SQLite falla, helmet, CORS).
-- **Endpoints del Sprint 1** (Sprint 1): `/auth`, `/topics`, `/practice-sessions` y `/courses`,
-  al menos una prueba por cada código de estado de la tabla de errores de `docs/api.md`, más
-  las verificaciones de OBJ-04 y OBJ-05.
-- **Frontend** (Sprint 1): store integrado con el cliente Axios y su interceptor (un 401 limpia la sesión).
+Simulamos que alguien usa la app: mandamos un pedido y revisamos que pase por todas las partes
+y que la respuesta sea la correcta.
 
-### 4.3 Pruebas de componentes y rutas (frontend)
+- **Ya está hecho:** que no se pueda entrar sin sesión o con una sesión falsa o vencida, que un estudiante
+  no entre a lo del profesor, que los errores se muestren bien y que la app avise si la base de datos no responde.
+- **En el Sprint 1:** iniciar sesión, practicar y el panel del profesor, revisando que la pregunta llegue
+  sin la respuesta y que nadie vea datos de otros.
 
-Con **@vue/test-utils + jsdom** (Sprint 1):
+### 4.3 Pruebas de las pantallas
 
-- Componente de pregunta: la retroalimentación aparece **solo después** de responder.
-- Resumen de la sesión: aciertos, porcentaje y nivel alcanzado.
-- Tabla del panel docente: "necesita refuerzo" primero y el estado indicado con texto, no solo con color.
-- Router: guardas por rol (`student` → temas, `teacher` → panel; sin sesión → login).
+En el Sprint 1 revisaremos, por ejemplo:
 
-### 4.4 Desarrollo guiado por pruebas (TDD)
+- que la explicación aparezca solo después de responder,
+- que el resumen muestre bien los aciertos y el porcentaje,
+- que en el panel del profesor aparezcan primero los estudiantes que necesitan ayuda,
+- que cada persona llegue a su pantalla según sea estudiante o profesor.
 
-Las reglas nuevas se implementan con el comando `/tdd` (`.claude/commands/tdd.md`): primero los
-tests, que deben **fallar** (fase Red), luego el código mínimo (Green) y por último el refactor.
-Primera aplicación: **RN-07, dificultad adaptativa** (Parte 2 del taller). La salida de la fase
-Red se guarda como evidencia.
+### 4.4 Primero la prueba, después el código (TDD)
+
+Para las funciones nuevas, primero escribimos la prueba, comprobamos que falla y recién después
+escribimos el código. Así sabemos que la prueba de verdad revisa algo.
+La primera vez lo haremos con la dificultad que se adapta al estudiante.
 
 ### 4.5 Pruebas de seguridad
 
-- **Automatizadas** (Parte 2): `backend/tests/security.test.js` con SE-01 (token expirado o
-  manipulado → 401), SE-02 (IDOR/RBAC: recurso de otro estudiante o curso ajeno → 403) y SE-03
-  (payloads de SQLi y XSS rechazados o neutralizados, sin error 500).
-- **Análisis estático y de dependencias** (Sprint 0, en el pipeline): `npm audit --audit-level=high`,
-  ESLint y SAST con Semgrep.
-- **Auditoría asistida** (Parte 2): `/audit-sec` (OWASP API Top 10), con revisión manual de cada
-  hallazgo para descartar falsos positivos.
+- Revisar que no se pueda entrar con una sesión falsa o vencida.
+- Revisar que nadie pueda ver o cambiar datos de otra persona.
+- Revisar que no se pueda meter código dañino en los textos.
+- Herramientas automáticas que buscan fallas de seguridad en nuestro código y en los paquetes que usamos.
 
-### 4.6 Pruebas E2E (propuestas)
+### 4.6 Prueba de la app completa (propuesta)
 
-- **Playwright** (pendiente de decidir): flujo completo en el navegador — el estudiante inicia
-  sesión → practica 10 preguntas → ve su resumen → el docente ve su estado en el panel.
+Más adelante podríamos agregar una prueba que simule a una persona usando toda la app en el navegador:
+el estudiante practica 10 preguntas y después el profesor ve su resultado.
 
-### 4.7 Pruebas manuales
+### 4.7 Pruebas que hacemos nosotros a mano
 
-- **Humo (smoke)**: después de cada despliegue, `GET /api/health` = 200 y login con un usuario de la semilla.
-- **Exploratorias**: intentos de saltar o repetir preguntas, navegación entre roles, mensajes de error.
-- **Accesibilidad y conectividad** (RNF-03, RNF-04): uso con teclado, texto legible en un celular
-  y uso con la red limitada a 3G desde las herramientas del navegador.
+- Después de publicar la app, revisar que funcione y que se pueda iniciar sesión.
+- Intentar cosas raras, como saltarse preguntas o responder dos veces.
+- Usarla desde un celular, solo con el teclado y con internet lento.
 
-### 4.8 Pruebas de aceptación
+### 4.8 Revisión al final de cada sprint
 
-- Cada historia de usuario se acepta contra sus criterios **Dado / Cuando / Entonces** de
-  `docs/dominio.md` §7, en la revisión del sprint.
+Al terminar cada sprint revisamos que cada historia de usuario cumpla lo que prometimos en `docs/dominio.md`.
 
-### 4.9 Ejecución
+### 4.9 Cómo correr las pruebas
 
 | Qué | Comando |
 |-----|---------|
-| Pruebas del backend | `cd backend && npm test` |
-| Pruebas del frontend | `cd frontend && npm test` |
-| Build del frontend | `cd frontend && npm run build` |
-| Auditoría de dependencias | `npm audit --audit-level=high` (en `backend/` y `frontend/`) |
-| Todo, automáticamente | Pipeline CI en cada push y pull request a `main` |
+| Pruebas del servidor | `cd backend && npm test` |
+| Pruebas de las pantallas | `cd frontend && npm test` |
+| Revisar que las pantallas se armen bien | `cd frontend && npm run build` |
+| Revisar los paquetes que usamos | `npm audit --audit-level=high` |
