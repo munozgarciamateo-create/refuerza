@@ -27,10 +27,10 @@ jobs:
         working-directory: backend
     steps:
       - name: Descargar código
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Configurar Node.js con caché de npm
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
@@ -56,10 +56,10 @@ jobs:
         working-directory: frontend
     steps:
       - name: Descargar código
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Configurar Node.js con caché de npm
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
@@ -87,17 +87,26 @@ jobs:
       image: semgrep/semgrep:1.189.0
     steps:
       - name: Descargar código
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Escaneo Semgrep (JavaScript + seguridad)
         # Reglas públicas del registro: no requiere token ni secretos.
         # --error: el job falla si hay algún hallazgo.
+        # --exclude-rule: las reglas njsscan "good_helmet_checks" son informativas (categoría "good"):
+        # avisan de que helmet SÍ está activo en backend/src/app.js, no de una vulnerabilidad.
+        # Se excluyen por ID exacto (no por prefijo) para no ocultar ninguna otra regla.
         run: >
           semgrep scan
           --config p/javascript
           --config p/nodejsscan
           --config p/security-audit
           --config p/owasp-top-ten
+          --exclude-rule ajinabraham.njsscan.good.good_helmet_checks.helmet_header_dns_prefetch
+          --exclude-rule ajinabraham.njsscan.good.good_helmet_checks.helmet_header_hsts
+          --exclude-rule ajinabraham.njsscan.good.good_helmet_checks.helmet_header_ienoopen
+          --exclude-rule ajinabraham.njsscan.good.good_helmet_checks.helmet_header_nosniff
+          --exclude-rule ajinabraham.njsscan.good.good_helmet_checks.helmet_header_x_powered_by
+          --exclude-rule ajinabraham.njsscan.good.good_helmet_checks.helmet_header_xss_filter
           --error
           --metrics=off
           --exclude node_modules

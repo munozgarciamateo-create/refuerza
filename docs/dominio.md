@@ -214,15 +214,17 @@ Como **docente**, quiero anotar observaciones privadas de un estudiante, guardad
 
 | Usuario | Login | Contraseña | Rol | Curso |
 |---|---|---|---|---|
-| Prof. Rosa Vargas | rosa.vargas@refuerza.test | docente123 | teacher | 3ro de Secundaria A |
-| Prof. Jorge Paz | jorge.paz@refuerza.test | docente123 | teacher | 4to de Secundaria B |
-| Ana Q. | `ana.q` | estudiante123 | student | 3ro A |
-| Luis M. | `luis.m` | estudiante123 | student | 3ro A |
-| Sofía C. | `sofia.c` | estudiante123 | student | 4to B |
+| Prof. Rosa Vargas | rosa.vargas@refuerza.test | `$SEED_TEACHER_PASSWORD` | teacher | 3ro de Secundaria A |
+| Prof. Jorge Paz | jorge.paz@refuerza.test | `$SEED_TEACHER_PASSWORD` | teacher | 4to de Secundaria B |
+| Ana Q. | `ana.q` | `$SEED_STUDENT_PASSWORD` | student | 3ro A |
+| Luis M. | `luis.m` | `$SEED_STUDENT_PASSWORD` | student | 3ro A |
+| Sofía C. | `sofia.c` | `$SEED_STUDENT_PASSWORD` | student | 4to B |
 
 Temas: Matemáticas → "Fracciones" y "Ecuaciones lineales". Cada uno con **5 ejercicios
 publicados por nivel** (15 por tema), de opción múltiple, con explicación.
-Las contraseñas semilla son **solo para desarrollo local**.
+Las contraseñas semilla son **solo para desarrollo local**: se definen en `backend/.env`
+(`SEED_TEACHER_PASSWORD`, `SEED_STUDENT_PASSWORD`; ver `.env.example`) y nunca se escriben en el código.
+Si `SEED_DEMO_DATA=true` y falta alguna, el servidor no arranca.
 
 ## 10. Fuera de alcance (por ahora)
 
