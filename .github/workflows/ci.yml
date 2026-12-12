@@ -1,0 +1,104 @@
+name: CI
+
+# Se ejecuta en cada push (cualquier rama) y en cada pull request.
+on:
+  push:
+  pull_request:
+
+# Permisos mínimos: el workflow solo puede leer el código.
+permissions:
+  contents: read
+
+# Si llegan dos ejecuciones para la misma rama, se cancela la vieja.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # AGENTS.md: Node 22.22.2+ o 24.15+ (setup-node toma el último parche 24.15.x).
+  NODE_VERSION: '24.15'
+
+jobs:
+  backend:
+    name: Backend (lint, tests, audit)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: Descargar código
+        uses: actions/checkout@v7
+
+      - name: Configurar Node.js con caché de npm
+        uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Instalar dependencias (exactas del lock)
+        run: npm ci
+
+      - name: Lint (ESLint)
+        run: npm run lint
+
+      - name: Tests (Vitest + Supertest)
+        run: npm test
+
+      - name: Auditoría de dependencias
+        run: npm audit --audit-level=high
+
+  frontend:
+    name: Frontend (lint, tests, audit, build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - name: Descargar código
+        uses: actions/checkout@v7
+
+      - name: Configurar Node.js con caché de npm
+        uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Instalar dependencias (exactas del lock)
+        run: npm ci
+
+      - name: Lint (ESLint + eslint-plugin-vue)
+        run: npm run lint
+
+      - name: Tests (Vitest)
+        run: npm test
+
+      - name: Auditoría de dependencias
+        run: npm audit --audit-level=high
+
+      - name: Build de producción (Vite)
+        run: npm run build
+
+  semgrep:
+    name: SAST (Semgrep)
+    runs-on: ubuntu-latest
+    container:
+      image: semgrep/semgrep:1.189.0
+    steps:
+      - name: Descargar código
+        uses: actions/checkout@v7
+
+      - name: Escaneo Semgrep (JavaScript + seguridad)
+        # Reglas públicas del registro: no requiere token ni secretos.
+        # --error: el job falla si hay algún hallazgo.
+        run: >
+          semgrep scan
+          --config p/javascript
+          --config p/nodejsscan
+          --config p/security-audit
+          --config p/owasp-top-ten
+          --error
+          --metrics=off
+          --exclude node_modules
+          --exclude dist
