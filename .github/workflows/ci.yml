@@ -111,3 +111,31 @@ jobs:
           --metrics=off
           --exclude node_modules
           --exclude dist
+
+  deploy:
+    name: Despliegue (Render)
+    # Solo si los 3 jobs anteriores pasan, y solo en push a main (nunca en PRs ni otras ramas).
+    needs: [backend, frontend, semgrep]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    # El secreto vive en GitHub → Settings → Environments → production.
+    environment: production
+    # No necesita leer el código: solo llama al Deploy Hook.
+    permissions: {}
+    # Un despliegue a la vez; uno en curso no se interrumpe a medias.
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    steps:
+      - name: Disparar Deploy Hook de Render (commit exacto que pasó CI)
+        # La URL va por env (no interpolada en el script) para evitar inyección; GitHub la enmascara.
+        # Sin acciones de terceros: nada que fijar por SHA.
+        env:
+          RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+        run: |
+          if [ -z "${RENDER_DEPLOY_HOOK_URL}" ]; then
+            echo "::error::Falta el secreto RENDER_DEPLOY_HOOK_URL en el environment production"
+            exit 1
+          fi
+          curl -fsS -X POST "${RENDER_DEPLOY_HOOK_URL}&ref=${GITHUB_SHA}" -o /dev/null
+          echo "Deploy solicitado para ${GITHUB_SHA}"

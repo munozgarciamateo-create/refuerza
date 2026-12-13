@@ -9,6 +9,11 @@ la interfaz muestra `America/La_Paz`). Reglas de negocio (RN-xx) en `docs/domini
 
 ## Convenciones
 
+### Despliegue
+En producción (variable `FRONTEND_DIST`) el mismo servidor sirve el frontend: todo `GET` fuera de
+`/api` devuelve la SPA (`index.html` o sus archivos estáticos). Las rutas bajo `/api` no cambian:
+una ruta `/api/...` inexistente sigue respondiendo `404 { "error": "Ruta no encontrada" }`.
+
 ### Autenticación
 Todas las rutas, salvo `/health` y `/auth/login`, requieren:
 ```

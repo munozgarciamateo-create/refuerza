@@ -4,6 +4,7 @@ const cors = require('cors')
 const config = require('./config')
 const { notFound, errorHandler } = require('./middleware/error')
 const healthRoutes = require('./routes/health.routes')
+const { mountFrontend } = require('./routes/frontend.routes')
 
 const app = express()
 
@@ -14,6 +15,9 @@ app.use(express.json())
 
 app.use('/api/health', healthRoutes)
 // Sprint 1: aquí se montan /api/auth, /api/topics, /api/practice-sessions y /api/courses.
+
+// Producción: el frontend construido se sirve desde el mismo dominio (siempre después de /api).
+mountFrontend(app, config.frontendDist)
 
 app.use(notFound)
 app.use(errorHandler)
