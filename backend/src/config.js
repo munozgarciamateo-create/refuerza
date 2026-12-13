@@ -36,6 +36,13 @@ function resolveDbFile(file) {
   return path.resolve(__dirname, '..', file)
 }
 
+// Carpeta con el build del frontend (solo en producción). Sin valor, Express no sirve el frontend.
+function resolveFrontendDist(dir) {
+  const tieneValor = typeof dir === 'string' && dir.trim() !== ''
+  if (!tieneValor) return null
+  return path.resolve(__dirname, '..', dir.trim())
+}
+
 const config = {
   port: parseInt(process.env.PORT, 10) || DEFAULT_PORT,
   jwtSecret: requireEnv('JWT_SECRET'),
@@ -43,9 +50,11 @@ const config = {
   dbFile: resolveDbFile(process.env.DB_FILE || DEFAULT_DB_FILE),
   frontendUrl: process.env.FRONTEND_URL || 'http://localhost:5173',
   seedDemoData: parseBoolean(process.env.SEED_DEMO_DATA),
+  frontendDist: resolveFrontendDist(process.env.FRONTEND_DIST),
 }
 config.seedPasswords = resolveSeedPasswords(process.env, config.seedDemoData)
 
 module.exports = config
 module.exports.parseBoolean = parseBoolean
 module.exports.resolveSeedPasswords = resolveSeedPasswords
+module.exports.resolveFrontendDist = resolveFrontendDist
