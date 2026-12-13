@@ -1,0 +1,18 @@
+# Nada de secretos, dependencias locales, builds viejos ni datos en el contexto de Docker.
+**/node_modules
+**/dist
+**/coverage
+**/.env
+**/.env.*
+!**/.env.example
+backend/data
+**/*.db
+**/*.db-journal
+**/.DS_Store
+.git
+.github
+.claude
+docs
+*.md
+backend/tests
+frontend/tests
