@@ -57,6 +57,12 @@ Basado en la arquitectura de MedApp.
 - Un cambio no está terminado hasta que todos estos pasan.
 
 <!-- Parte 2: agregar aquí "## Guardrails de Seguridad" con los controles implementados. -->
-<!-- Parte 3: agregar aquí "## Operación" (Docker, /health, CI, despliegue). -->
-<!-- CI ya existe: `.github/workflows/ci.yml` (lint, tests, audit, build y Semgrep en cada push y PR). -->
+## Operación
+- **CI**: `.github/workflows/ci.yml` corre lint, tests, audit, build y Semgrep en cada push y PR. Las acciones de GitHub se fijan por SHA (Semgrep lo exige).
+- **Docker**: `Dockerfile` multi-etapa en la raíz (build de Vite + backend sin devDependencies, usuario `node`, `HEALTHCHECK` a `/api/health`). Ningún secreto en la imagen ni en `ARG`/`ENV`.
+- **Frontend en producción**: Express lo sirve desde `FRONTEND_DIST` (mismo dominio que la API, sin CORS). Sin esa variable (desarrollo y tests) no se monta.
+- **Salud**: `GET /api/health` (consulta real a SQLite); Render lo usa como `healthCheckPath`.
+- **Despliegue**: Render, plan gratis, según `render.yaml`. Auto-deploy apagado; el job `deploy` de CI llama al Deploy Hook con el SHA solo si `backend`, `frontend` y `semgrep` pasan en un push a `main`.
+- **Secretos**: `JWT_SECRET` lo genera Render; `SEED_TEACHER_PASSWORD` y `SEED_STUDENT_PASSWORD` se cargan en el panel de Render; `RENDER_DEPLOY_HOOK_URL` es secreto del environment `production` de GitHub. Nunca en el repo.
+- **Datos**: la demo usa `SEED_DEMO_DATA=true` (solo datos ficticios). El disco es efímero: cada reinicio o deploy borra el `.db` y la semilla idempotente lo recrea. El servicio se duerme tras ~15 min sin visitas.
 - Si un paquete nativo nuevo necesita script de instalación, aprobarlo con `npm install-scripts approve <pkg>` (queda en `allowScripts` de `package.json`); si no, `npm ci` lo omite y falla en CI.
