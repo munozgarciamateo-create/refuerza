@@ -1,0 +1,29 @@
+# Blueprint de Render (infraestructura como código). Render → New → Blueprint → este repo.
+# Secretos: JWT_SECRET lo genera Render; las contraseñas semilla se escriben a mano en el panel
+# (sync: false). Nunca se guardan en el repo.
+services:
+  - type: web
+    name: refuerza
+    runtime: docker
+    plan: free
+    branch: main
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health
+    # El deploy lo dispara solo el job "deploy" de CI (Deploy Hook) cuando main pasa el CI.
+    autoDeployTrigger: "off"
+    envVars:
+      # Demo pública: solo los datos ficticios de la semilla (docs/dominio.md §9).
+      - key: SEED_DEMO_DATA
+        value: "true"
+      - key: JWT_EXPIRES_IN
+        value: 2h
+      # Mismo dominio que la API; ajustar si Render asigna otra URL al servicio.
+      - key: FRONTEND_URL
+        value: https://refuerza.onrender.com
+      - key: JWT_SECRET
+        generateValue: true
+      - key: SEED_TEACHER_PASSWORD
+        sync: false
+      - key: SEED_STUDENT_PASSWORD
+        sync: false
