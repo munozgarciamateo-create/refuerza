@@ -1,13 +1,6 @@
 const bcrypt = require('bcryptjs')
 const { BCRYPT_ROUNDS, ROLES, EXERCISE_STATUS } = require('../utils/constants')
-const {
-  TEACHER_PASSWORD,
-  STUDENT_PASSWORD,
-  TEACHERS,
-  COURSES,
-  STUDENTS,
-  TOPICS,
-} = require('./seed-data')
+const { TEACHERS, COURSES, STUDENTS, TOPICS } = require('./seed-data')
 
 // Semilla idempotente: cada función busca por clave natural y solo inserta si no existe.
 
@@ -20,13 +13,13 @@ function findIdBy(db, sql, ...params) {
   return row ? row.id : null
 }
 
-function ensureTeacher(db, teacher) {
+function ensureTeacher(db, teacher, plainPassword) {
   const existingId = findIdBy(db, 'SELECT id FROM users WHERE email = ?', teacher.email)
   if (existingId) return existingId
 
   const result = db
     .prepare('INSERT INTO users (role, display_name, email, password_hash) VALUES (?, ?, ?, ?)')
-    .run(ROLES.TEACHER, teacher.displayName, teacher.email, hashPassword(TEACHER_PASSWORD))
+    .run(ROLES.TEACHER, teacher.displayName, teacher.email, hashPassword(plainPassword))
   return Number(result.lastInsertRowid)
 }
 
@@ -45,7 +38,7 @@ function ensureCourse(db, name, teacherId) {
   return Number(result.lastInsertRowid)
 }
 
-function ensureStudent(db, student, courseId) {
+function ensureStudent(db, student, courseId, plainPassword) {
   const existingId = findIdBy(db, 'SELECT id FROM users WHERE username = ?', student.username)
   if (existingId) return existingId
 
@@ -57,7 +50,7 @@ function ensureStudent(db, student, courseId) {
       ROLES.STUDENT,
       student.displayName,
       student.username,
-      hashPassword(STUDENT_PASSWORD),
+      hashPassword(plainPassword),
       courseId,
     )
   return Number(result.lastInsertRowid)
@@ -104,10 +97,10 @@ function ensureExercises(db, topicId, exercises, authorId) {
   }
 }
 
-function seedUsersAndCourses(db) {
+function seedUsersAndCourses(db, passwords) {
   const teacherIdByEmail = new Map()
   for (const teacher of TEACHERS) {
-    teacherIdByEmail.set(teacher.email, ensureTeacher(db, teacher))
+    teacherIdByEmail.set(teacher.email, ensureTeacher(db, teacher, passwords.teacher))
   }
 
   const courseIdByName = new Map()
@@ -117,7 +110,7 @@ function seedUsersAndCourses(db) {
   }
 
   for (const student of STUDENTS) {
-    ensureStudent(db, student, courseIdByName.get(student.courseName))
+    ensureStudent(db, student, courseIdByName.get(student.courseName), passwords.student)
   }
   return teacherIdByEmail
 }
@@ -129,9 +122,10 @@ function seedTopicsAndExercises(db, teacherIdByEmail) {
   }
 }
 
-function seedDatabase(db) {
+// passwords: { teacher, student } en texto plano, provenientes del entorno (config.seedPasswords).
+function seedDatabase(db, passwords) {
   const seedAll = db.transaction(() => {
-    const teacherIdByEmail = seedUsersAndCourses(db)
+    const teacherIdByEmail = seedUsersAndCourses(db, passwords)
     seedTopicsAndExercises(db, teacherIdByEmail)
   })
   seedAll()

@@ -1,0 +1,113 @@
+name: CI
+
+# Se ejecuta en cada push (cualquier rama) y en cada pull request.
+on:
+  push:
+  pull_request:
+
+# Permisos mínimos: el workflow solo puede leer el código.
+permissions:
+  contents: read
+
+# Si llegan dos ejecuciones para la misma rama, se cancela la vieja.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # AGENTS.md: Node 22.22.2+ o 24.15+ (setup-node toma el último parche 24.15.x).
+  NODE_VERSION: '24.15'
+
+jobs:
+  backend:
+    name: Backend (lint, tests, audit)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: Descargar código
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Configurar Node.js con caché de npm
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Instalar dependencias (exactas del lock)
+        run: npm ci
+
+      - name: Lint (ESLint)
+        run: npm run lint
+
+      - name: Tests (Vitest + Supertest)
+        run: npm test
+
+      - name: Auditoría de dependencias
+        run: npm audit --audit-level=high
+
+  frontend:
+    name: Frontend (lint, tests, audit, build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - name: Descargar código
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Configurar Node.js con caché de npm
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Instalar dependencias (exactas del lock)
+        run: npm ci
+
+      - name: Lint (ESLint + eslint-plugin-vue)
+        run: npm run lint
+
+      - name: Tests (Vitest)
+        run: npm test
+
+      - name: Auditoría de dependencias
+        run: npm audit --audit-level=high
+
+      - name: Build de producción (Vite)
+        run: npm run build
+
+  semgrep:
+    name: SAST (Semgrep)
+    runs-on: ubuntu-latest
+    container:
+      image: semgrep/semgrep:1.189.0
+    steps:
+      - name: Descargar código
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Escaneo Semgrep (JavaScript + seguridad)
+        # Reglas públicas del registro: no requiere token ni secretos.
+        # --error: el job falla si hay algún hallazgo.
+        # --exclude-rule: las reglas njsscan "good_helmet_checks" son informativas (categoría "good"):
+        # avisan de que helmet SÍ está activo en backend/src/app.js, no de una vulnerabilidad.
+        # Se excluyen por ID exacto (no por prefijo) para no ocultar ninguna otra regla.
+        run: >
+          semgrep scan
+          --config p/javascript
+          --config p/nodejsscan
+          --config p/security-audit
+          --config p/owasp-top-ten
+          --exclude-rule ajinabraham.njsscan.good.good_helmet_checks.helmet_header_dns_prefetch
+          --exclude-rule ajinabraham.njsscan.good.good_helmet_checks.helmet_header_hsts
+          --exclude-rule ajinabraham.njsscan.good.good_helmet_checks.helmet_header_ienoopen
+          --exclude-rule ajinabraham.njsscan.good.good_helmet_checks.helmet_header_nosniff
+          --exclude-rule ajinabraham.njsscan.good.good_helmet_checks.helmet_header_x_powered_by
+          --exclude-rule ajinabraham.njsscan.good.good_helmet_checks.helmet_header_xss_filter
+          --error
+          --metrics=off
+          --exclude node_modules
+          --exclude dist

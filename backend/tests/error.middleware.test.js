@@ -105,17 +105,18 @@ describe('middleware de errores', () => {
 
     it('registra el error pero nunca el body, el token ni la query', async () => {
       process.env.NODE_ENV = 'development'
+      const password = process.env.SEED_STUDENT_PASSWORD
       const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
 
       await request(app)
         .post('/boom?respuesta=2')
         .set('Authorization', 'Bearer token-secreto')
-        .send({ login: 'ana.q', password: 'estudiante123' })
+        .send({ login: 'ana.q', password })
 
       expect(spy).toHaveBeenCalled()
       const logged = spy.mock.calls.flat().join(' ')
       expect(logged).toContain('POST /boom')
-      expect(logged).not.toContain('estudiante123')
+      expect(logged).not.toContain(password)
       expect(logged).not.toContain('ana.q')
       expect(logged).not.toContain('token-secreto')
       expect(logged).not.toContain('respuesta=2')

@@ -8,7 +8,7 @@ runMigrations(db)
 
 // Solo datos ficticios: se activa con SEED_DEMO_DATA=true (desarrollo y despliegue de demostración).
 if (config.seedDemoData) {
-  seedDatabase(db)
+  seedDatabase(db, config.seedPasswords)
 }
 
 module.exports = { db }

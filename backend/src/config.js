@@ -6,8 +6,8 @@ const DEFAULT_PORT = 3001
 const DEFAULT_DB_FILE = './data/refuerza.db'
 const MEMORY_DB = ':memory:'
 
-function requireEnv(name) {
-  const value = process.env[name]
+function requireEnv(name, env = process.env) {
+  const value = env[name]
   const tieneValor = typeof value === 'string' && value.trim() !== ''
   if (!tieneValor) {
     throw new Error(`Falta la variable de entorno ${name}`)
@@ -19,6 +19,16 @@ function requireEnv(name) {
 function parseBoolean(value) {
   const esTexto = typeof value === 'string'
   return esTexto && value.trim().toLowerCase() === 'true'
+}
+
+// Las contraseñas de la semilla de demostración nunca se escriben en el código: vienen del entorno.
+// Si la semilla está activa y falta alguna, se lanza un error y el servidor no arranca.
+function resolveSeedPasswords(env, seedDemoData) {
+  if (!seedDemoData) return null
+  return {
+    teacher: requireEnv('SEED_TEACHER_PASSWORD', env),
+    student: requireEnv('SEED_STUDENT_PASSWORD', env),
+  }
 }
 
 function resolveDbFile(file) {
@@ -34,6 +44,8 @@ const config = {
   frontendUrl: process.env.FRONTEND_URL || 'http://localhost:5173',
   seedDemoData: parseBoolean(process.env.SEED_DEMO_DATA),
 }
+config.seedPasswords = resolveSeedPasswords(process.env, config.seedDemoData)
 
 module.exports = config
 module.exports.parseBoolean = parseBoolean
+module.exports.resolveSeedPasswords = resolveSeedPasswords

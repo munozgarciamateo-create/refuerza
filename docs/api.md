@@ -91,7 +91,7 @@ Para `teacher`: `{ "id": 1, "role": "teacher", "displayName": "Prof. Rosa Vargas
 
 ### `POST /auth/login` — público
 ```json
-{ "login": "ana.q", "password": "estudiante123" }
+{ "login": "ana.q", "password": "<SEED_STUDENT_PASSWORD>" }
 ```
 `login` es el email (docente) o el `username` (estudiante).
 `200` → `{ "token": "<jwt>", "user": { ...User } }`
@@ -206,7 +206,7 @@ Errores: `400` validación RN-02 · `403` rol `student` · `404` · `409` transi
 ```bash
 TOKEN=$(curl -s -X POST http://localhost:3001/api/auth/login \
   -H 'Content-Type: application/json' \
-  -d '{"login":"ana.q","password":"estudiante123"}' | jq -r .token)
+  -d "{\"login\":\"ana.q\",\"password\":\"$SEED_STUDENT_PASSWORD\"}" | jq -r .token)
 
 SESSION=$(curl -s -X POST http://localhost:3001/api/practice-sessions \
   -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \

@@ -55,7 +55,10 @@ claves o contraseñas, en un prompt.
 ### Iteración 2 — Actualización de dependencias (`AGENTS.md`) · Área: desarrollo
 *(Completar: la IA omitió la línea de la versión mínima de Node que se le pidió agregar a AGENTS.md; al corregirla la dejó imprecisa ("24+") hasta que se fijó "22.22.2+ o 24.15+".)*
 
-### Iteración 3 —
+### Iteración 3 — Avisos de Semgrep en CI (S0-5) · Área: seguridad / CI
+- **Problema:** el job Semgrep falló con 13 avisos: acciones de GitHub sin fijar a SHA, 6 reglas `ajinabraham.njsscan.good.good_helmet_checks.*` y contraseñas de la semilla (`seed-data.js`) escritas en el código.
+- **Corrección:** `actions/checkout` y `actions/setup-node` fijados por SHA de 40 caracteres (`git ls-remote` del repo oficial) con un comentario `# vX.Y.Z`. Las reglas `good_*` de helmet se excluyen por ID exacto: informan que helmet **sí** está activo, no son vulnerabilidades. Las contraseñas de la semilla se leen de `SEED_TEACHER_PASSWORD` / `SEED_STUDENT_PASSWORD` y el servidor no arranca si faltan con `SEED_DEMO_DATA=true`. Los tests las generan al azar en `tests/setup.js`.
+- **Reglas nuevas:** (1) nunca escribir credenciales literales en el código, ni siquiera las de la demo ni en los tests. (2) Las acciones de terceros en CI se fijan por SHA, no por etiqueta. (3) Antes de corregir un aviso SAST se verifica si es un falso positivo; se excluye por ID exacto y con un comentario que explique por qué.
 ### Iteración 4 —
 ### Iteración 5 —
 ### Iteración 6 —

@@ -49,6 +49,7 @@ Basado en la arquitectura de MedApp.
 - `/audit-sec`: auditoría OWASP API Top 10 sin editar archivos (`.claude/commands/audit-sec.md`).
 
 ## Comandos de Verificación
+- Lint: `cd backend && npm run lint` y `cd frontend && npm run lint`
 - Backend tests: `cd backend && npm test`
 - Frontend tests: `cd frontend && npm test`
 - Frontend build: `cd frontend && npm run build`
@@ -57,3 +58,5 @@ Basado en la arquitectura de MedApp.
 
 <!-- Parte 2: agregar aquí "## Guardrails de Seguridad" con los controles implementados. -->
 <!-- Parte 3: agregar aquí "## Operación" (Docker, /health, CI, despliegue). -->
+<!-- CI ya existe: `.github/workflows/ci.yml` (lint, tests, audit, build y Semgrep en cada push y PR). -->
+- Si un paquete nativo nuevo necesita script de instalación, aprobarlo con `npm install-scripts approve <pkg>` (queda en `allowScripts` de `package.json`); si no, `npm ci` lo omite y falla en CI.

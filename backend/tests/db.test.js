@@ -2,7 +2,6 @@ const bcrypt = require('bcryptjs')
 const { createDatabase } = require('../src/db/database')
 const { runMigrations } = require('../src/db/migrations')
 const { seedDatabase } = require('../src/db/seed')
-const { STUDENT_PASSWORD, TEACHER_PASSWORD } = require('../src/db/seed-data')
 const {
   MIN_LEVEL,
   MAX_LEVEL,
@@ -12,6 +11,10 @@ const {
   SESSION_STATUS,
 } = require('../src/utils/constants')
 
+const SEED_PASSWORDS = {
+  teacher: process.env.SEED_TEACHER_PASSWORD,
+  student: process.env.SEED_STUDENT_PASSWORD,
+}
 const TABLES = ['users', 'courses', 'topics', 'exercises', 'practice_sessions', 'attempts']
 const SEEDED_TOPICS = ['Fracciones', 'Ecuaciones lineales']
 const EXERCISES_PER_LEVEL = 5
@@ -85,7 +88,7 @@ describe('db: semilla ficticia', () => {
   beforeAll(() => {
     db = createDatabase(':memory:')
     runMigrations(db)
-    seedDatabase(db)
+    seedDatabase(db, SEED_PASSWORDS)
   })
 
   afterAll(() => db.close())
@@ -137,9 +140,9 @@ describe('db: semilla ficticia', () => {
       .prepare('SELECT password_hash FROM users WHERE email = ?')
       .get('rosa.vargas@refuerza.test')
 
-    expect(bcrypt.compareSync(STUDENT_PASSWORD, student.password_hash)).toBe(true)
-    expect(bcrypt.compareSync(TEACHER_PASSWORD, teacher.password_hash)).toBe(true)
-    expect(student.password_hash).not.toBe(STUDENT_PASSWORD)
+    expect(bcrypt.compareSync(SEED_PASSWORDS.student, student.password_hash)).toBe(true)
+    expect(bcrypt.compareSync(SEED_PASSWORDS.teacher, teacher.password_hash)).toBe(true)
+    expect(student.password_hash).not.toBe(SEED_PASSWORDS.student)
   })
 
   it('asigna cada estudiante a su curso', () => {
@@ -157,7 +160,7 @@ describe('db: semilla ficticia', () => {
 
   it('es idempotente: ejecutarla otra vez no duplica datos', () => {
     const before = countAll(db)
-    seedDatabase(db)
+    seedDatabase(db, SEED_PASSWORDS)
     expect(countAll(db)).toEqual(before)
   })
 })
@@ -171,7 +174,7 @@ describe('db: restricciones', () => {
   beforeAll(() => {
     db = createDatabase(':memory:')
     runMigrations(db)
-    seedDatabase(db)
+    seedDatabase(db, SEED_PASSWORDS)
     studentId = idOf(db, 'SELECT id FROM users WHERE username = ?', 'ana.q')
     topicId = idOf(db, 'SELECT id FROM topics WHERE name = ?', 'Fracciones')
     exerciseId = idOf(db, 'SELECT id FROM exercises WHERE topic_id = ? LIMIT 1', topicId)

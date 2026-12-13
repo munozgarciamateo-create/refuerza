@@ -1,14 +1,11 @@
 // Datos de demostración. TODOS FICTICIOS (docs/dominio.md §9, RN-10).
-// Las contraseñas son solo para desarrollo local y el despliegue de demostración.
+// Las contraseñas NO viven aquí: se leen de SEED_TEACHER_PASSWORD y SEED_STUDENT_PASSWORD (config.js).
 
 const { MIN_LEVEL, MAX_LEVEL, SUBJECTS } = require('../utils/constants')
 
 const BASIC = MIN_LEVEL
 const INTERMEDIATE = MIN_LEVEL + 1
 const ADVANCED = MAX_LEVEL
-
-const TEACHER_PASSWORD = 'docente123'
-const STUDENT_PASSWORD = 'estudiante123'
 
 const TEACHERS = [
   { displayName: 'Prof. Rosa Vargas', email: 'rosa.vargas@refuerza.test' },
@@ -284,8 +281,6 @@ const TOPICS = [
 ]
 
 module.exports = {
-  TEACHER_PASSWORD,
-  STUDENT_PASSWORD,
   TEACHERS,
   COURSES,
   STUDENTS,
