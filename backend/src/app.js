@@ -9,7 +9,7 @@ const { mountFrontend } = require('./routes/frontend.routes')
 
 const app = express()
 
-// app.use(helmet())
+app.use(helmet())
 // Autenticación por Bearer (sin cookies): no hace falta `credentials`.
 app.use(cors({ origin: config.frontendUrl }))
 // R-05: cuerpos chicos (RNF-03); lo que pase el límite responde 413.
