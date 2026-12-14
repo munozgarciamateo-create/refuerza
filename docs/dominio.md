@@ -116,7 +116,9 @@ números sueltos en la lógica.**
 | `STREAK_TO_LEVEL_UP` | `3` | Aciertos seguidos para subir de nivel (RN-07) |
 | `STREAK_TO_LEVEL_DOWN` | `2` | Errores seguidos para bajar de nivel (RN-07) |
 | `REINFORCEMENT_THRESHOLD_PERCENT` | `60` | Por debajo de este % de aciertos la sesión marca "necesita refuerzo" |
-| `MIN_PASSWORD_LENGTH` | `8` | Contraseñas |
+| `MIN_PASSWORD_LENGTH` | `8` | Contraseñas (también las de la semilla: `SEED_*_PASSWORD`) |
+| `MIN_JWT_SECRET_LENGTH` | `32` | Largo mínimo de `JWT_SECRET`; si es menor, el servidor no arranca |
+| `MAX_JWT_EXPIRES_IN_SECONDS` | `7200` (2 h) | Duración máxima del token (RNF-01); `JWT_EXPIRES_IN` mayor impide arrancar |
 | `SUBJECTS` | `math`, `reading`, `science` | Materias |
 
 *(Valores propuestos por el equipo; confirmarlos con docentes en las entrevistas.)*

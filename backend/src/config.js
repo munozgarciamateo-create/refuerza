@@ -2,6 +2,16 @@ const path = require('node:path')
 
 require('dotenv').config()
 
+const {
+  MIN_JWT_SECRET_LENGTH,
+  MIN_PASSWORD_LENGTH,
+  SECONDS_PER_SECOND,
+  SECONDS_PER_MINUTE,
+  SECONDS_PER_HOUR,
+  MAX_JWT_EXPIRES_IN_SECONDS,
+  DEFAULT_JWT_EXPIRES_IN,
+} = require('./utils/constants')
+
 const DEFAULT_PORT = 3001
 const DEFAULT_DB_FILE = './data/refuerza.db'
 const MEMORY_DB = ':memory:'
@@ -21,14 +31,61 @@ function parseBoolean(value) {
   return esTexto && value.trim().toLowerCase() === 'true'
 }
 
+// Exige la variable y un largo mínimo. El mensaje nunca incluye el valor (es un secreto).
+function requireMinLength(name, env, minLength) {
+  const value = requireEnv(name, env)
+  const esMuyCorto = value.length < minLength
+  if (esMuyCorto) {
+    throw new Error(`${name} debe tener al menos ${minLength} caracteres`)
+  }
+  return value
+}
+
+// R-01: una clave corta permitiría adivinarla y fabricar tokens.
+function resolveJwtSecret(env) {
+  return requireMinLength('JWT_SECRET', env, MIN_JWT_SECRET_LENGTH)
+}
+
 // Las contraseñas de la semilla de demostración nunca se escriben en el código: vienen del entorno.
-// Si la semilla está activa y falta alguna, se lanza un error y el servidor no arranca.
+// Si la semilla está activa y falta alguna o es corta (R-02), se lanza un error y el servidor no arranca.
 function resolveSeedPasswords(env, seedDemoData) {
   if (!seedDemoData) return null
   return {
-    teacher: requireEnv('SEED_TEACHER_PASSWORD', env),
-    student: requireEnv('SEED_STUDENT_PASSWORD', env),
+    teacher: requireMinLength('SEED_TEACHER_PASSWORD', env, MIN_PASSWORD_LENGTH),
+    student: requireMinLength('SEED_STUDENT_PASSWORD', env, MIN_PASSWORD_LENGTH),
   }
+}
+
+const DURATION_PATTERN = /^(\d+)([smh]?)$/
+const SECONDS_BY_UNIT = Object.freeze({
+  '': SECONDS_PER_SECOND,
+  s: SECONDS_PER_SECOND,
+  m: SECONDS_PER_MINUTE,
+  h: SECONDS_PER_HOUR,
+})
+
+// "2h", "120m", "7200s" o "7200" (segundos) → número de segundos. Formato desconocido → null.
+function parseDurationToSeconds(value) {
+  const match = DURATION_PATTERN.exec(String(value).trim())
+  if (!match) return null
+  const [, amount, unit] = match
+  return Number(amount) * SECONDS_BY_UNIT[unit]
+}
+
+// R-03 (RNF-01): el token dura como máximo 2 horas. Se devuelve en segundos (número) para que
+// jsonwebtoken no lea un texto sin unidad como milisegundos.
+function resolveJwtExpiresIn(env) {
+  const raw = env.JWT_EXPIRES_IN
+  const tieneValor = typeof raw === 'string' && raw.trim() !== ''
+  const seconds = parseDurationToSeconds(tieneValor ? raw : DEFAULT_JWT_EXPIRES_IN)
+  const esFormatoValido = seconds !== null && seconds > 0
+  if (!esFormatoValido) {
+    throw new Error('JWT_EXPIRES_IN tiene un formato no válido (usa por ejemplo 2h, 90m o 3600)')
+  }
+  if (seconds > MAX_JWT_EXPIRES_IN_SECONDS) {
+    throw new Error(`JWT_EXPIRES_IN no puede superar ${DEFAULT_JWT_EXPIRES_IN}`)
+  }
+  return seconds
 }
 
 function resolveDbFile(file) {
@@ -45,8 +102,8 @@ function resolveFrontendDist(dir) {
 
 const config = {
   port: parseInt(process.env.PORT, 10) || DEFAULT_PORT,
-  jwtSecret: requireEnv('JWT_SECRET'),
-  jwtExpiresIn: process.env.JWT_EXPIRES_IN || '2h',
+  jwtSecret: resolveJwtSecret(process.env),
+  jwtExpiresIn: resolveJwtExpiresIn(process.env),
   dbFile: resolveDbFile(process.env.DB_FILE || DEFAULT_DB_FILE),
   frontendUrl: process.env.FRONTEND_URL || 'http://localhost:5173',
   seedDemoData: parseBoolean(process.env.SEED_DEMO_DATA),
@@ -57,4 +114,7 @@ config.seedPasswords = resolveSeedPasswords(process.env, config.seedDemoData)
 module.exports = config
 module.exports.parseBoolean = parseBoolean
 module.exports.resolveSeedPasswords = resolveSeedPasswords
+module.exports.resolveJwtSecret = resolveJwtSecret
+module.exports.parseDurationToSeconds = parseDurationToSeconds
+module.exports.resolveJwtExpiresIn = resolveJwtExpiresIn
 module.exports.resolveFrontendDist = resolveFrontendDist
