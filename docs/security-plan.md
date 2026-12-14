@@ -1,0 +1,60 @@
+# Plan de seguridad — Refuerza
+
+Este documento dice qué puede salir mal en Refuerza en cuanto a seguridad, qué tan grave sería
+y qué vamos a hacer con cada riesgo. Lo usan el equipo y los docentes para saber qué está
+protegido hoy y qué falta. Sale de la auditoría de seguridad del proyecto (`/audit-sec`) y se
+actualiza cada vez que cerramos un riesgo. Todos los ejemplos usan datos ficticios.
+
+**Palabras que vas a ver:**
+- **Token (JWT):** el "pase" que recibe cada usuario al iniciar sesión y que muestra en cada petición.
+- **IDOR:** cambiar un número en la dirección (por ejemplo, el id de un curso) para ver datos de otra persona.
+- **XSS:** meter código escondido en un texto para que se ejecute en la pantalla de otro usuario.
+- **Fuerza bruta:** probar miles de contraseñas hasta acertar.
+
+## Matriz de riesgos
+
+**Cómo elegimos el nivel** (según la probabilidad y el impacto que dio la auditoría): **Crítico** = las dos altas, o hay datos de menores expuestos · **Alto** = una de las dos alta · **Medio** = las dos medias · **Bajo** = una baja y ninguna alta.
+
+| ID | Riesgo (en palabras simples) | Nivel | Decisión | Qué hacemos | Cuándo | Estado |
+|---|---|---|---|---|---|---|
+| R-01 | La clave secreta que firma los tokens puede ser corta y fácil de adivinar. Con ella, alguien podría fabricar un pase de docente (#1, `backend/src/config.js:48`) | Alto | Mitigar | El servidor no arranca si la clave es más corta que un largo mínimo, guardado como constante con nombre en `constants.js`. En Render la plataforma ya genera la clave | Ahora | Pendiente |
+| R-02 | Las contraseñas de las cuentas de la demo pública no tienen largo mínimo (#2, `backend/src/config.js:29-30`) | Medio | Mitigar | Aplicar `MIN_PASSWORD_LENGTH` en `resolveSeedPasswords`. Si alguna es más corta, el servidor no arranca | Ahora | Pendiente |
+| R-03 | Si se configura mal, el token puede durar demasiado, por ejemplo un año (#3, `backend/src/config.js:49`) | Bajo | Mitigar | Poner un máximo de 2 horas (RNF-01) y rechazar valores mayores | Ahora | Pendiente |
+| R-04 | El servidor cree lo que dice el token sin revisar la base de datos. Si un estudiante cambia de curso, su pase sigue valiendo hasta que vence (#4, `backend/src/middleware/auth.js:42`) | Bajo | Aceptar | Lo aceptamos porque el token dura como máximo 2 horas (R-03), así que el problema se corrige solo en poco tiempo, y revisar la base en cada petición haría todo más lento. **Condición:** la pertenencia a un curso (RN-09) siempre se revisa en la base, nunca en el token | — | Aceptado |
+| R-05 | Los mensajes que llegan al servidor pueden ser muy grandes (hasta 100 KB, cuando 5 KB basta). Además, algunos errores del usuario (4xx) salen como "error del servidor" (500) (#5 `backend/src/app.js:14`, #6 `backend/src/middleware/error.js:40-46`) | Bajo | Mitigar | Fijar un tamaño máximo con una constante y responder esos errores con su código correcto (por ejemplo, 413) y un mensaje genérico | Ahora | Pendiente |
+| R-06 | La respuesta de "conflicto" (409) copia tal cual los datos extra que recibe. En el futuro podría mostrar datos internos de una sesión (#7, `backend/src/middleware/error.js:21-22`) | Bajo | Mitigar | Dejar pasar solo los campos de una lista de permitidos (hoy, solo `sessionId`) | Ahora | Pendiente |
+| R-07 | Alguien puede adivinar contraseñas probando sin límite de intentos, y los usuarios de la demo son públicos (#8, #9, sospecha (b)7) | Crítico | Mitigar | Limitar los intentos de inicio de sesión (respuesta 429). Configurar el proxy de Render (`trust proxy`) para que cada IP se cuente por separado. Dar el mismo mensaje, "Credenciales inválidas", en un tiempo parecido, exista o no el usuario. Tratar los emails sin distinguir mayúsculas | Sprint 1 | Pendiente |
+| R-08 | Alguien puede ver datos de otro estudiante o de un curso ajeno cambiando un número en la dirección (IDOR, RN-09; sospechas (b)1, 2 y 3) | Crítico | Mitigar | Cada ruta revisa en la base el rol **y** quién es el dueño. El docente solo ve sus cursos y el estudiante solo sus sesiones. Las rutas de docente llevan `authorize('teacher')` | Sprint 1 | Pendiente |
+| R-09 | El estudiante podría ver la respuesta correcta o la explicación antes de responder, o saltarse o repetir preguntas (RN-05, RN-06; sospechas (b)4 y 5) | Alto | Mitigar | Armar la pregunta solo con una lista de campos permitidos, sin `correctOption` ni `explanation`. Aceptar respuesta solo para la pregunta pendiente, y una sola vez | Sprint 1 | Pendiente |
+| R-10 | La API podría mostrar la contraseña cifrada (`passwordHash`) o más datos de menores de los necesarios (RN-10; sospechas (b)6 y 8) | Alto | Mitigar | Devolver los usuarios solo con una lista de campos permitidos. El progreso del curso muestra solo `displayName`. El token lleva solo `{ sub, role }` | Sprint 1 | Pendiente |
+| R-11 | Ataques XSS en las pantallas Vue a través del enunciado, las opciones, la explicación o el nombre (sospecha (b)9) | Medio | Mitigar | Mostrar esos textos siempre con `{{ }}` y nunca con `v-html`. Revisar dónde se guarda el token cuando exista el inicio de sesión | Sprint 1 | Pendiente |
+| R-12 | Subir contraseñas o claves a GitHub | Alto | Mitigar | **Ya hecho:** las contraseñas vienen del entorno (`backend/src/db/seed-data.js:2`), `.env.example` no trae valores y `.gitignore` excluye los `.env`. Render genera `JWT_SECRET` y las contraseñas de la demo se cargan a mano en su panel (`render.yaml`). La URL de despliegue es un secreto de GitHub | Ya hecho | Hecho |
+
+> **Nota:** la sospecha (b)10 de la auditoría habla del CORS (qué páginas pueden llamar a la API): si
+> falta `FRONTEND_URL`, el valor por defecto es `localhost` (`backend/src/config.js:51`). Es inofensivo
+> porque en producción el frontend se sirve desde el mismo dominio. Queda para verificar, no
+> como riesgo.
+
+## Controles que ya funcionan
+
+La auditoría confirmó en el código que estas protecciones ya están bien hechas:
+
+- **El algoritmo del token es fijo (HS256)**, así que se rechazan tokens falsos "sin firma": `backend/src/middleware/auth.js:19`.
+- **El token debe traer un id válido y un rol permitido**, y los errores 401 dan un mensaje genérico: `backend/src/middleware/auth.js:25-29`, `:34` y `:39`.
+- **Los errores no muestran detalles internos** del programa ni de la base: `backend/src/middleware/error.js:46`. El registro de errores no guarda el contenido del mensaje, las cabeceras (donde va el token) ni los parámetros: `error.js:28-31`. El 404 no repite la dirección pedida: `error.js:12`.
+- **`/api/health` no muestra los errores de la base**: `backend/src/services/health.service.js:11-13`.
+- **No hay inyección SQL:** la semilla usa consultas con `?` (`backend/src/db/seed.js`), y `sqlList` solo recibe valores fijos que no se pueden cambiar (`backend/src/db/migrations.js:14-18`).
+- **La propia base refuerza las reglas:** cada estudiante tiene una sola sesión en curso (`migrations.js:107-108`) y cada pregunta se responde una sola vez (`migrations.js:100`).
+- **No hay secretos en el código:** `backend/src/db/seed-data.js:2` y `.env.example` sin valores.
+- **No hay puntos de entrada para XSS en el frontend:** `frontend/src` no usa `v-html`, `innerHTML` ni `localStorage` (comprobado con búsqueda).
+
+## Cómo lo comprobamos
+
+- Cada riesgo con decisión **Mitigar** tendrá al menos una prueba automática en
+  `backend/tests/security.test.js` (Vitest + Supertest, base de datos en memoria y solo usuarios
+  ficticios). Cada prueba se nombra con el ID de su riesgo, por ejemplo: `R-01: no arranca con una clave corta`.
+- Las pruebas de los riesgos de "Ahora" (R-01, R-02, R-03, R-05 y R-06) se escriben al corregirlos. Las de
+  Sprint 1 (R-07 a R-11) se escriben con `/tdd` junto con cada endpoint.
+- R-04 (aceptado) no lleva prueba propia: lo cubre la prueba del máximo de 2 horas (R-03).
+- R-12 lo vigila el CI con Semgrep en cada push.
+- Un riesgo pasa a **Hecho** solo cuando su prueba pasa en el CI.
