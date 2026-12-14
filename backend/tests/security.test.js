@@ -1,10 +1,13 @@
-// Pruebas de los riesgos de docs/security-plan.md (R-01, R-02, R-03, R-05, R-06) y SE-04.
+// Pruebas de los riesgos de docs/security-plan.md (R-01, R-02, R-03, R-05, R-06) y SE-01 a SE-04.
 // Solo valores ficticios.
 const express = require('express')
 const request = require('supertest')
+const jwt = require('jsonwebtoken')
 const app = require('../src/app')
-const { errorHandler } = require('../src/middleware/error')
+const { authenticate, authorize } = require('../src/middleware/auth')
+const { notFound, errorHandler } = require('../src/middleware/error')
 const { ConflictError } = require('../src/utils/errors')
+const { validateExercise, assertValid, isValidUsername } = require('../src/utils/validators')
 const {
   resolveJwtSecret,
   resolveSeedPasswords,
@@ -15,6 +18,12 @@ const {
   MIN_PASSWORD_LENGTH,
   MAX_JWT_EXPIRES_IN_SECONDS,
   MAX_JSON_BODY_BYTES,
+  ROLES,
+  JWT_ALGORITHM,
+  EXERCISE_TEXT_MIN_LENGTH,
+  EXERCISE_TEXT_MAX_LENGTH,
+  OPTIONS_PER_EXERCISE,
+  MIN_LEVEL,
 } = require('../src/utils/constants')
 
 const FILLER = 'x'
@@ -199,5 +208,219 @@ describe('SE-04: cabeceras de seguridad de helmet', () => {
     expect(res.headers['x-content-type-options']).toBe('nosniff')
     expect(res.headers['x-frame-options']).toBeDefined()
     expect(res.headers['x-powered-by']).toBeUndefined()
+  })
+})
+
+// ---------------------------------------------------------------------------
+// SE-01 a SE-03: piezas reales (authenticate, authorize, validadores y errorHandler)
+// montadas en una app de prueba. Las rutas de abajo son SOLO del test: los endpoints
+// reales (login, temas, sesiones, cursos) llegan en el Sprint 1.
+// ---------------------------------------------------------------------------
+
+const SECRET = process.env.JWT_SECRET
+const TEACHER_ID = 1
+const STUDENT_ID = 3
+const SECONDS_IN_THE_PAST = 60
+const MS_PER_SECOND = 1000
+const INVALID_TOKEN = { error: 'Token inválido o expirado' }
+const NO_TOKEN = { error: 'Token no proporcionado' }
+const FORBIDDEN = { error: 'No tienes permiso para esta acción' }
+const SQL_INJECTION = "' OR '1'='1"
+const XSS_PAYLOAD = '<script>alert(1)</script>'
+const ATTACK_PAYLOADS = [SQL_INJECTION, XSS_PAYLOAD]
+
+function sign(payload, options = {}) {
+  return jwt.sign(payload, SECRET, { algorithm: JWT_ALGORITHM, expiresIn: '1h', ...options })
+}
+
+function base64url(value) {
+  return Buffer.from(JSON.stringify(value)).toString('base64url')
+}
+
+function bearer(token) {
+  return `Bearer ${token}`
+}
+
+const teacherToken = () => sign({ sub: TEACHER_ID, role: ROLES.TEACHER })
+const studentToken = () => sign({ sub: STUDENT_ID, role: ROLES.STUDENT })
+
+function securityApp() {
+  const testApp = express()
+  testApp.use(express.json({ limit: MAX_JSON_BODY_BYTES }))
+  testApp.get('/privada-docente', authenticate, authorize(ROLES.TEACHER), (req, res) => {
+    res.json({ user: req.user })
+  })
+  testApp.post('/ejercicio-de-prueba', authenticate, authorize(ROLES.TEACHER), (req, res) => {
+    assertValid(validateExercise(req.body))
+    res.status(201).json({ statement: req.body.statement })
+  })
+  testApp.use(notFound)
+  testApp.use(errorHandler)
+  return testApp
+}
+
+function validExercise(overrides = {}) {
+  return {
+    topicId: 1,
+    level: MIN_LEVEL,
+    statement: 'Enunciado ficticio de prueba',
+    explanation: 'Explicación ficticia de prueba',
+    options: Array.from({ length: OPTIONS_PER_EXERCISE }, (_, i) => `Opción ficticia ${i}`),
+    correctOption: 0,
+    ...overrides,
+  }
+}
+
+function expectNoLeak(res) {
+  for (const detalle of ['jwt expired', 'invalid signature', 'jwt malformed', 'at ']) {
+    expect(res.text).not.toContain(detalle)
+  }
+}
+
+// SE-01 hoy: authenticate rechaza tokens malos con 401 y mensaje genérico.
+// Queda para el Sprint 1: login real (POST /api/auth/login) con rate limit (R-07) y
+// repetir estas pruebas con un token emitido por el login, no firmado a mano.
+describe('SE-01: autenticación (token vencido o alterado → 401)', () => {
+  const testApp = securityApp()
+
+  function tamperedToken() {
+    const [header, , signature] = studentToken().split('.')
+    return `${header}.${base64url({ sub: STUDENT_ID, role: ROLES.TEACHER })}.${signature}`
+  }
+
+  function expiredToken() {
+    const exp = Math.floor(Date.now() / MS_PER_SECOND) - SECONDS_IN_THE_PAST
+    return jwt.sign({ sub: TEACHER_ID, role: ROLES.TEACHER, exp }, SECRET, { algorithm: JWT_ALGORITHM })
+  }
+
+  function noneAlgToken() {
+    return `${base64url({ alg: 'none', typ: 'JWT' })}.${base64url({ sub: TEACHER_ID, role: ROLES.TEACHER })}.`
+  }
+
+  function otherSecretToken() {
+    return jwt.sign({ sub: TEACHER_ID, role: ROLES.TEACHER }, 'otra-clave-ficticia-de-prueba')
+  }
+
+  it.each([
+    ['token vencido', () => bearer(expiredToken()), INVALID_TOKEN],
+    ['firma alterada (payload cambiado)', () => bearer(tamperedToken()), INVALID_TOKEN],
+    ['firmado con otra clave', () => bearer(otherSecretToken()), INVALID_TOKEN],
+    ['alg "none"', () => bearer(noneAlgToken()), INVALID_TOKEN],
+    ['rol no válido', () => bearer(sign({ sub: TEACHER_ID, role: 'admin' })), INVALID_TOKEN],
+    ['sin rol', () => bearer(sign({ sub: TEACHER_ID })), INVALID_TOKEN],
+    ['sin "Bearer" (token suelto)', () => teacherToken(), NO_TOKEN],
+    ['esquema Basic', () => 'Basic dXN1YXJpbzpjbGF2ZQ==', NO_TOKEN],
+  ])('SE-01: %s → 401 con mensaje genérico', async (_caso, header, expected) => {
+    const res = await request(testApp).get('/privada-docente').set('Authorization', header())
+    expect(res.status).toBe(401)
+    expect(res.body).toEqual(expected)
+    expectNoLeak(res)
+  })
+})
+
+// SE-02 hoy: authorize corta por rol con 403 antes de mirar los datos.
+// Queda para el Sprint 1: verificar EN LA BASE que el recurso sea del usuario (RN-09, R-08):
+// un docente no ve cursos ajenos y un estudiante solo ve sus propias sesiones.
+describe('SE-02: RBAC (acción de otro rol → 403)', () => {
+  const testApp = securityApp()
+
+  it('SE-02: un estudiante en una ruta de docente → 403', async () => {
+    const res = await request(testApp)
+      .get('/privada-docente')
+      .set('Authorization', bearer(studentToken()))
+    expect(res.status).toBe(403)
+    expect(res.body).toEqual(FORBIDDEN)
+  })
+
+  it('SE-02: un docente pasa y req.user es solo { id, role }', async () => {
+    const res = await request(testApp)
+      .get('/privada-docente')
+      .set('Authorization', bearer(teacherToken()))
+    expect(res.status).toBe(200)
+    expect(res.body.user).toEqual({ id: TEACHER_ID, role: ROLES.TEACHER })
+  })
+
+  it('SE-02: el rol se revisa antes que los datos (403, sin detalles de validación)', async () => {
+    const res = await request(testApp)
+      .post('/ejercicio-de-prueba')
+      .set('Authorization', bearer(studentToken()))
+      .send({ statement: '' })
+    expect(res.status).toBe(403)
+    expect(res.body).toEqual(FORBIDDEN)
+  })
+})
+
+// SE-03 hoy: la API real y los validadores nunca responden 500 ni stack ante inyección o XSS.
+// Queda para el Sprint 1: mandar estas cargas a login, temas y sesiones reales (SQL siempre
+// con `?` en models/) y comprobar que Vue las muestra con {{ }} y nunca con v-html (R-11).
+describe('SE-03: inyección y XSS (→ 400 o neutralizado, nunca 500)', () => {
+  const testApp = securityApp()
+
+  function postExercise(body) {
+    return request(testApp)
+      .post('/ejercicio-de-prueba')
+      .set('Authorization', bearer(teacherToken()))
+      .send(body)
+  }
+
+  it.each(ATTACK_PAYLOADS)('SE-03: POST a la API real con "%s" → 404 genérico, sin 500', async (carga) => {
+    const res = await request(app).post('/api/health').send({ login: carga, password: carga })
+    expect(res.status).toBe(404)
+    expect(res.body).toEqual({ error: 'Ruta no encontrada' })
+    expect(res.text).not.toContain(carga)
+    expect(res.text).not.toContain('at ')
+  })
+
+  it.each(ATTACK_PAYLOADS)('SE-03: GET /api/health?id="%s" → 200, sin 500', async (carga) => {
+    const res = await request(app).get('/api/health').query({ id: carga })
+    expect(res.status).toBe(200)
+    expect(res.text).not.toContain(carga)
+  })
+
+  it.each(['topicId', 'level', 'correctOption'])(
+    'SE-03: inyección en el campo numérico %s → 400 con detalle',
+    async (campo) => {
+      const res = await postExercise(validExercise({ [campo]: SQL_INJECTION }))
+      expect(res.status).toBe(400)
+      expect(res.body.error).toBe('Datos inválidos')
+      expect(res.body.details).toEqual([expect.objectContaining({ field: campo })])
+    },
+  )
+
+  it.each(ATTACK_PAYLOADS)('SE-03: "%s" como enunciado se guarda como texto (JSON, no HTML)', async (carga) => {
+    const res = await postExercise(validExercise({ statement: carga }))
+    expect(res.status).toBe(201)
+    expect(res.headers['content-type']).toMatch(/application\/json/)
+    expect(res.body).toEqual({ statement: carga })
+  })
+
+  it('SE-03: un enunciado demasiado largo → 400, nunca 500', async () => {
+    const res = await postExercise(validExercise({ statement: textOfLength(EXERCISE_TEXT_MAX_LENGTH + 1) }))
+    expect(res.status).toBe(400)
+    expect(res.body).toEqual({
+      error: 'Datos inválidos',
+      details: [expect.objectContaining({ field: 'statement' })],
+    })
+  })
+
+  it.each([
+    ['vacío', ''],
+    ['solo espacios', '   '],
+    ['uno menos que el mínimo', textOfLength(EXERCISE_TEXT_MIN_LENGTH - 1)],
+    ['uno más que el máximo', textOfLength(EXERCISE_TEXT_MAX_LENGTH + 1)],
+  ])('SE-03: el validador rechaza enunciado y explicación con texto %s', (_caso, texto) => {
+    const fields = validateExercise(validExercise({ statement: texto, explanation: texto })).map(
+      (detail) => detail.field,
+    )
+    expect(fields).toEqual(['statement', 'explanation'])
+  })
+
+  it('SE-03: el validador acepta textos justo en el máximo', () => {
+    const texto = textOfLength(EXERCISE_TEXT_MAX_LENGTH)
+    expect(validateExercise(validExercise({ statement: texto, explanation: texto }))).toEqual([])
+  })
+
+  it.each(ATTACK_PAYLOADS)('SE-03: "%s" no es un nombre de usuario válido', (carga) => {
+    expect(isValidUsername(carga)).toBe(false)
   })
 })
