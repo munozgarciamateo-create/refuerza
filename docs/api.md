@@ -32,10 +32,12 @@ SQL ni mensajes internos de SQLite.
 Mensajes comunes (middleware):
 | Código | `error` |
 |---|---|
-| 400 | `"JSON inválido"` (cuerpo mal formado) |
+| 400 | `"JSON inválido"` (cuerpo mal formado) · `"Petición inválida"` (otro error del cuerpo) |
 | 401 | `"Token no proporcionado"` (sin `Authorization: Bearer …`) · `"Token inválido o expirado"` (firma manipulada, otro secreto, `alg` distinto de HS256, expirado o payload sin `sub`/`role` válidos) |
 | 403 | `"No tienes permiso para esta acción"` |
 | 404 | `"Ruta no encontrada"` (no se refleja la URL pedida) |
+| 413 | `"El cuerpo de la petición es demasiado grande"` (cuerpo JSON de más de 5 KB, `MAX_JSON_BODY_BYTES`) |
+| 415 | `"Tipo de contenido no soportado"` (charset o codificación del cuerpo no soportados) |
 | 500 | `"Error interno del servidor"` |
 
 ### Códigos de estado
@@ -47,7 +49,9 @@ Mensajes comunes (middleware):
 | 401 | Sin token, token inválido, manipulado o expirado; credenciales incorrectas |
 | 403 | Autenticado pero sin permiso: rol incorrecto o recurso ajeno (RN-09) |
 | 404 | Recurso inexistente o ruta no encontrada |
-| 409 | Conflicto de negocio: username duplicado, transición de estado inválida, sesión ya activa, pregunta ya respondida, tema sin ejercicios suficientes |
+| 409 | Conflicto de negocio: username duplicado, transición de estado inválida, sesión ya activa, pregunta ya respondida, tema sin ejercicios suficientes (solo con los campos extra permitidos: hoy `sessionId`) |
+| 413 | Cuerpo de la petición demasiado grande (más de 5 KB) |
+| 415 | Charset o codificación del cuerpo no soportados |
 | 429 | Demasiados intentos (rate limiting, Parte 2) |
 | 500 | Error inesperado (mensaje genérico) |
 
