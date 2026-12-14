@@ -119,6 +119,8 @@ números sueltos en la lógica.**
 | `MIN_PASSWORD_LENGTH` | `8` | Contraseñas (también las de la semilla: `SEED_*_PASSWORD`) |
 | `MIN_JWT_SECRET_LENGTH` | `32` | Largo mínimo de `JWT_SECRET`; si es menor, el servidor no arranca |
 | `MAX_JWT_EXPIRES_IN_SECONDS` | `7200` (2 h) | Duración máxima del token (RNF-01); `JWT_EXPIRES_IN` mayor impide arrancar |
+| `MAX_JSON_BODY_BYTES` | `5120` (5 KB) | Tamaño máximo del cuerpo JSON (RNF-03, R-05); si se supera responde 413 |
+| `CONFLICT_EXTRA_ALLOWED_FIELDS` | `sessionId` | Únicos campos extra que puede mostrar una respuesta 409 (R-06) |
 | `SUBJECTS` | `math`, `reading`, `science` | Materias |
 
 *(Valores propuestos por el equipo; confirmarlos con docentes en las entrevistas.)*

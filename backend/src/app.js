@@ -2,6 +2,7 @@ const express = require('express')
 const helmet = require('helmet')
 const cors = require('cors')
 const config = require('./config')
+const { MAX_JSON_BODY_BYTES } = require('./utils/constants')
 const { notFound, errorHandler } = require('./middleware/error')
 const healthRoutes = require('./routes/health.routes')
 const { mountFrontend } = require('./routes/frontend.routes')
@@ -11,7 +12,8 @@ const app = express()
 app.use(helmet())
 // Autenticación por Bearer (sin cookies): no hace falta `credentials`.
 app.use(cors({ origin: config.frontendUrl }))
-app.use(express.json())
+// R-05: cuerpos chicos (RNF-03); lo que pase el límite responde 413.
+app.use(express.json({ limit: MAX_JSON_BODY_BYTES }))
 
 app.use('/api/health', healthRoutes)
 // Sprint 1: aquí se montan /api/auth, /api/topics, /api/practice-sessions y /api/courses.

@@ -29,6 +29,14 @@ const MAX_JWT_EXPIRES_IN_HOURS = 2
 const MAX_JWT_EXPIRES_IN_SECONDS = MAX_JWT_EXPIRES_IN_HOURS * SECONDS_PER_HOUR
 const DEFAULT_JWT_EXPIRES_IN = `${MAX_JWT_EXPIRES_IN_HOURS}h`
 
+// Tamaño máximo del cuerpo JSON (docs/security-plan.md R-05, RNF-03: peticiones < 5 KB).
+const BYTES_PER_KB = 1024
+const MAX_JSON_BODY_KB = 5
+const MAX_JSON_BODY_BYTES = MAX_JSON_BODY_KB * BYTES_PER_KB
+
+// Campos extra que un 409 puede mostrar (docs/security-plan.md R-06).
+const CONFLICT_EXTRA_ALLOWED_FIELDS = Object.freeze(['sessionId'])
+
 const HTTP_STATUS = Object.freeze({
   OK: 200,
   BAD_REQUEST: 400,
@@ -36,9 +44,13 @@ const HTTP_STATUS = Object.freeze({
   FORBIDDEN: 403,
   NOT_FOUND: 404,
   CONFLICT: 409,
+  PAYLOAD_TOO_LARGE: 413,
+  UNSUPPORTED_MEDIA_TYPE: 415,
   INTERNAL_SERVER_ERROR: 500,
   SERVICE_UNAVAILABLE: 503,
 })
+const HTTP_CLIENT_ERROR_MIN = 400
+const HTTP_CLIENT_ERROR_MAX = 499
 
 const SUBJECTS = Object.freeze({ MATH: 'math', READING: 'reading', SCIENCE: 'science' })
 const ROLES = Object.freeze({ TEACHER: 'teacher', STUDENT: 'student' })
@@ -76,7 +88,13 @@ module.exports = {
   MAX_JWT_EXPIRES_IN_HOURS,
   MAX_JWT_EXPIRES_IN_SECONDS,
   DEFAULT_JWT_EXPIRES_IN,
+  BYTES_PER_KB,
+  MAX_JSON_BODY_KB,
+  MAX_JSON_BODY_BYTES,
+  CONFLICT_EXTRA_ALLOWED_FIELDS,
   HTTP_STATUS,
+  HTTP_CLIENT_ERROR_MIN,
+  HTTP_CLIENT_ERROR_MAX,
   SUBJECTS,
   ROLES,
   EXERCISE_STATUS,
