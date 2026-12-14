@@ -29,6 +29,17 @@ jobs:
       - name: Descargar código
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      - name: Bloquear archivos .env rastreados en Git
+        # Revisa todo el repo (no solo backend/). Si algún .env está en Git, el CI falla
+        # y el job deploy no se ejecuta.
+        working-directory: ${{ github.workspace }}
+        run: |
+          if git ls-files | grep -E '(^|/)\.env$'; then
+            echo "::error::Hay un archivo .env en el repositorio. Quítalo con 'git rm --cached' y cambia sus secretos."
+            exit 1
+          fi
+          echo "Ningún .env rastreado en Git"
+
       - name: Configurar Node.js con caché de npm
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:

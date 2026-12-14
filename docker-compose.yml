@@ -1,0 +1,31 @@
+# Refuerza con Docker Compose: un solo contenedor con la API y el frontend (ver docs/operaciones.md).
+# Los secretos NO van aquí: se leen de .env (en .gitignore). Copia .env.example a .env y llénalo.
+# REFUERZA_TAG elige la versión de la imagen de GHCR (latest, v1.1.0, v1.0.0, sha-xxxxxxx...).
+services:
+  refuerza:
+    image: ghcr.io/munozgarciamateo-create/refuerza:${REFUERZA_TAG:-latest}
+    # Con "docker compose up --build" se construye local con el mismo Dockerfile del deploy.
+    build:
+      context: .
+      dockerfile: Dockerfile
+    env_file: .env
+    ports:
+      - "3001:3001"
+    # La base SQLite vive en un volumen con nombre: sobrevive a reinicios y a cambios de versión.
+    volumes:
+      - refuerza-data:/app/backend/data
+    # La imagen slim no trae curl: se usa el fetch de Node, igual que el HEALTHCHECK del Dockerfile.
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://localhost:3001/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
+    restart: unless-stopped
+
+volumes:
+  refuerza-data:
