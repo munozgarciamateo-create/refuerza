@@ -66,3 +66,15 @@ Basado en la arquitectura de MedApp.
 - **Secretos**: `JWT_SECRET` lo genera Render; `SEED_TEACHER_PASSWORD` y `SEED_STUDENT_PASSWORD` se cargan en el panel de Render; `RENDER_DEPLOY_HOOK_URL` es secreto del environment `production` de GitHub. Nunca en el repo.
 - **Datos**: la demo usa `SEED_DEMO_DATA=true` (solo datos ficticios). El disco es efímero: cada reinicio o deploy borra el `.db` y la semilla idempotente lo recrea. El servicio se duerme tras ~15 min sin visitas.
 - Si un paquete nativo nuevo necesita script de instalación, aprobarlo con `npm install-scripts approve <pkg>` (queda en `allowScripts` de `package.json`); si no, `npm ci` lo omite y falla en CI.
+
+## Guardrails de Seguridad (Obligatorios)
+- **SQL:** solo en `models/` y siempre parametrizado con `?`. Nunca armar una consulta pegando texto del usuario.
+- **Rutas:** toda ruta de `/api` (salvo `/api/health` y el login) lleva `authenticate` + `authorize(rol)`
+  y revisa **en la base** que el recurso sea del usuario (anti-IDOR, RN-09). Nunca confiar solo en el token (R-04, R-08).
+- **Respuestas:** nunca devolver `passwordHash`. A un estudiante nunca se le envía `correctOption` ni `explanation`
+  antes de responder. Las respuestas se arman con una lista de campos permitidos (R-09, R-10).
+- **Middleware:** `helmet()` siempre activo; `express.json` con límite de tamaño tomado de una constante (R-05);
+  rate limit en `/api/auth/*` en cuanto exista ese router (R-07).
+- **Secretos:** nunca subir `.env`, claves ni contraseñas. Solo `.env.example` sin valores. El CI falla si hay un `.env` rastreado.
+- **Menores:** solo datos ficticios en semillas, tests, ejemplos, logs y prompts.
+- **Pruebas:** cualquier cambio en `routes/` o `middleware/` mantiene en verde `backend/tests/security.test.js`.
