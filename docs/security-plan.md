@@ -57,4 +57,16 @@ La auditoría confirmó en el código que estas protecciones ya están bien hech
   Sprint 1 (R-07 a R-11) se escriben con `/tdd` junto con cada endpoint.
 - R-04 (aceptado) no lleva prueba propia: lo cubre la prueba del máximo de 2 horas (R-03).
 - R-12 lo vigila el CI con Semgrep en cada push.
+- **Pruebas SE-01 a SE-03 (Taller A.4).** Todavía no hay rutas de inicio de sesión ni de práctica, así que
+  hoy prueban las piezas reales (`authenticate`, `authorize`, los validadores y el manejador de errores)
+  montadas en una app de prueba dentro de `security.test.js`:
+  - **SE-01 (autenticación), hoy:** un token vencido, alterado, firmado con otra clave, con `alg: "none"`,
+    sin rol válido o enviado sin "Bearer" recibe 401 con un mensaje genérico, sin detalles de la librería
+    ni stack. **Sprint 1:** repetirlo con el inicio de sesión real y el límite de intentos (R-07).
+  - **SE-02 (roles e IDOR), hoy:** un estudiante en una ruta de docente recibe 403, y el rol se revisa antes
+    que los datos. **Sprint 1:** que cada endpoint revise en la base quién es el dueño del recurso (R-08, RN-09).
+  - **SE-03 (inyección y XSS), hoy:** `' OR '1'='1` y `<script>alert(1)</script>` nunca causan un 500 ni
+    muestran stack en la API real. Los validadores rechazan textos vacíos, cortos o demasiado largos (400), y
+    un texto con código se devuelve como dato JSON, sin ejecutarse. **Sprint 1:** probarlo en los endpoints
+    reales, con SQL parametrizado, y en las pantallas Vue (R-11).
 - Un riesgo pasa a **Hecho** solo cuando su prueba pasa en el CI.
