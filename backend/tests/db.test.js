@@ -83,6 +83,23 @@ describe('db: conexión y migraciones', () => {
   })
 })
 
+describe('db: columna total_questions en una base creada antes de HU-02a', () => {
+  const columnNames = (db) =>
+    db.pragma('table_info(practice_sessions)').map((column) => column.name)
+
+  it('la agrega una sola vez y conserva la tabla', () => {
+    const db = createDatabase(':memory:')
+    runMigrations(db)
+    expect(columnNames(db)).toContain('total_questions')
+
+    db.exec('ALTER TABLE practice_sessions DROP COLUMN total_questions')
+    runMigrations(db)
+    runMigrations(db)
+    expect(columnNames(db).filter((name) => name === 'total_questions')).toHaveLength(1)
+    db.close()
+  })
+})
+
 describe('db: semilla ficticia', () => {
   let db
 

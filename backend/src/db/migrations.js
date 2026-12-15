@@ -2,6 +2,7 @@ const {
   MIN_LEVEL,
   MAX_LEVEL,
   OPTIONS_PER_EXERCISE,
+  PRACTICE_SESSION_SIZE,
   DISPLAY_NAME_MIN_LENGTH,
   DISPLAY_NAME_MAX_LENGTH,
   SUBJECTS,
@@ -21,6 +22,9 @@ const LAST_OPTION_INDEX = OPTIONS_PER_EXERCISE - 1
 const LEVEL_RANGE = `BETWEEN ${MIN_LEVEL} AND ${MAX_LEVEL}`
 const OPTION_RANGE = `BETWEEN 0 AND ${LAST_OPTION_INDEX}`
 const BOOLEAN_VALUES = 'IN (0, 1)'
+// Preguntas que tendrá la sesión, fijadas al crearla (RN-08).
+const TOTAL_QUESTIONS_COLUMN = `total_questions INTEGER NOT NULL DEFAULT ${PRACTICE_SESSION_SIZE}
+                        CHECK (total_questions BETWEEN 1 AND ${PRACTICE_SESSION_SIZE})`
 
 const SCHEMA = `
   CREATE TABLE IF NOT EXISTS users (
@@ -82,6 +86,7 @@ const SCHEMA = `
     answered_count      INTEGER NOT NULL DEFAULT 0 CHECK (answered_count >= 0),
     correct_count       INTEGER NOT NULL DEFAULT 0
                         CHECK (correct_count BETWEEN 0 AND answered_count),
+    ${TOTAL_QUESTIONS_COLUMN},
     final_level         INTEGER CHECK (final_level IS NULL OR final_level ${LEVEL_RANGE}),
     needs_reinforcement INTEGER
                         CHECK (needs_reinforcement IS NULL OR needs_reinforcement ${BOOLEAN_VALUES}),
@@ -109,8 +114,18 @@ const SCHEMA = `
   CREATE INDEX IF NOT EXISTS idx_attempts_session       ON attempts(session_id);
 `
 
+// CREATE TABLE IF NOT EXISTS no cambia una tabla que ya existe: las bases creadas antes de HU-02a
+// reciben la columna aquí.
+function ensureTotalQuestionsColumn(db) {
+  const columns = db.pragma('table_info(practice_sessions)')
+  const yaExiste = columns.some((column) => column.name === 'total_questions')
+  if (yaExiste) return
+  db.exec(`ALTER TABLE practice_sessions ADD COLUMN ${TOTAL_QUESTIONS_COLUMN}`)
+}
+
 function runMigrations(db) {
   db.exec(SCHEMA)
+  ensureTotalQuestionsColumn(db)
 }
 
 module.exports = { runMigrations, SCHEMA }

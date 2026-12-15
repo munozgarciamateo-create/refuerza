@@ -15,6 +15,8 @@ const {
 const { ValidationError } = require('./errors')
 
 const LAST_OPTION_INDEX = OPTIONS_PER_EXERCISE - 1
+const INVALID_ID_MESSAGE = 'Debe ser un identificador válido'
+const DIGITS_PATTERN = /^\d+$/
 const OPTION_RANGE_MESSAGE = `Debe estar entre 0 y ${LAST_OPTION_INDEX}`
 const lengthMessage = (min, max) => `Debe tener entre ${min} y ${max} caracteres`
 const STATEMENT_LENGTH_MESSAGE = lengthMessage(EXERCISE_TEXT_MIN_LENGTH, EXERCISE_TEXT_MAX_LENGTH)
@@ -32,6 +34,18 @@ function hasLengthBetween(value, min, max) {
 
 function isPositiveInteger(value) {
   return Number.isInteger(value) && value > 0
+}
+
+// Id que llega en la URL (texto): solo dígitos y mayor que 0. Cualquier otra cosa → null.
+function parseId(value) {
+  const esTextoONumero = typeof value === 'string' || typeof value === 'number'
+  if (!esTextoONumero || !DIGITS_PATTERN.test(value)) return null
+  const id = Number(value)
+  return Number.isSafeInteger(id) && id > 0 ? id : null
+}
+
+function validateId(field, value) {
+  return isPositiveInteger(value) ? [] : [{ field, message: INVALID_ID_MESSAGE }]
 }
 
 function isValidOptionIndex(value) {
@@ -66,7 +80,7 @@ function validateExercise(input = {}) {
   const details = []
   const addDetail = (field, message) => details.push({ field, message })
 
-  if (!isPositiveInteger(input.topicId)) addDetail('topicId', 'Debe ser un identificador válido')
+  if (!isPositiveInteger(input.topicId)) addDetail('topicId', INVALID_ID_MESSAGE)
   if (!isValidLevel(input.level)) addDetail('level', `Debe estar entre ${MIN_LEVEL} y ${MAX_LEVEL}`)
   if (!isValidStatement(input.statement)) addDetail('statement', STATEMENT_LENGTH_MESSAGE)
   if (!isValidExplanation(input.explanation)) addDetail('explanation', EXPLANATION_LENGTH_MESSAGE)
@@ -81,6 +95,10 @@ function validateExercise(input = {}) {
 // RN-06: la opción elegida debe ser un índice válido.
 function validateChosenOption(value) {
   return isValidOptionIndex(value) ? [] : [{ field: 'chosenOption', message: OPTION_RANGE_MESSAGE }]
+}
+
+function validateAnswerInput(input = {}) {
+  return [...validateId('exerciseId', input.exerciseId), ...validateChosenOption(input.chosenOption)]
 }
 
 // RN-01 / §3: 4–20 caracteres [a-z0-9._].
@@ -123,10 +141,13 @@ function clampLevel(level) {
 }
 
 module.exports = {
+  parseId,
+  validateId,
   isValidOptionIndex,
   isValidLevel,
   validateExercise,
   validateChosenOption,
+  validateAnswerInput,
   isValidUsername,
   normalizeLogin,
   validateLoginInput,

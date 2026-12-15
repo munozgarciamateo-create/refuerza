@@ -69,16 +69,20 @@ Para `teacher`: `{ "id": 1, "role": "teacher", "displayName": "Prof. Rosa Vargas
 `Question` (lo que ve el estudiante **antes** de responder; sin `correctOption` ni `explanation`):
 ```json
 { "exerciseId": 17, "topicId": 1, "level": 2, "statement": "¿Cuánto es 1/2 + 1/4?",
-  "options": ["2/6", "3/4", "1/8", "2/4"], "number": 4, "total": 10 }
+  "options": ["2/6", "3/4", "1/8", "2/4"], "number": 4, "total": 6 }
 ```
+`total` es el de la sesión (ver `Session`): en un tema con 5 ejercicios, la última es la "Pregunta 5 de 5".
+`level` es el del ejercicio; puede ser distinto de `currentLevel` si se agotó ese nivel (RN-05).
 
 `Session`:
 ```json
 { "id": 9, "studentId": 3, "topicId": 1, "topicName": "Fracciones", "status": "in_progress",
-  "currentLevel": 2, "answeredCount": 3, "correctCount": 2, "total": 10,
+  "currentLevel": 2, "answeredCount": 3, "correctCount": 2, "total": 6,
   "finalLevel": null, "needsReinforcement": null,
   "startedAt": "2026-12-10T15:00:00.000Z", "completedAt": null }
 ```
+`total`: preguntas que el estudiante va a responder en esta sesión. Se fija al crearla: el mínimo entre
+`PRACTICE_SESSION_SIZE` (6) y los ejercicios publicados del tema.
 
 `Exercise` (solo para `teacher`):
 ```json
@@ -137,10 +141,19 @@ Solo temas con al menos `MIN_PUBLISHED_TO_PRACTICE` ejercicios publicados.
 | Método | Ruta | Acceso | Descripción |
 |---|---|---|---|
 | POST | `/practice-sessions` | student | Inicia sesión de práctica (RN-04) |
-| GET | `/practice-sessions/:id` | dueño o teacher del curso | Estado/resumen de la sesión |
+| GET | `/practice-sessions/:id` | dueño (el acceso del teacher del curso llega con HU-03; hoy recibe 403) | Estado/resumen de la sesión |
 | GET | `/practice-sessions/:id/next` | dueño | Pregunta actual o siguiente (RN-05) |
 | POST | `/practice-sessions/:id/answers` | dueño | Responde la pregunta pendiente (RN-06, RN-08) |
 | GET | `/practice-sessions/mine` | student | Mis sesiones (`?topicId=` opcional) |
+
+Errores comunes de las rutas con `:id`, en este orden de revisión:
+
+| Error | Código | `error` |
+|---|---|---|
+| Rol `teacher` | 403 | `"No tienes permiso para esta acción"` |
+| `:id` no es un entero positivo | 400 | `"Datos inválidos"` + `details` (`field`: `id`) |
+| Sesión inexistente | 404 | `"Práctica no encontrada"` |
+| Sesión de otro estudiante (RN-09) | 403 | `"No tienes permiso para esta acción"` |
 
 ### `POST /practice-sessions`
 ```json
@@ -159,7 +172,8 @@ Solo temas con al menos `MIN_PUBLISHED_TO_PRACTICE` ejercicios publicados.
 ### `GET /practice-sessions/:id/next`
 `200` → `{ "question": { ...Question } }`
 Si ya había una pregunta pendiente, devuelve **la misma**.
-Errores: `403` sesión ajena · `404` · `409` sesión `completed`.
+Errores: los comunes · `409` `"Esta práctica ya terminó"` si la sesión está `completed`, o si ya no quedan
+ejercicios publicados sin usar (en ese caso la sesión se completa en ese momento, RN-08).
 
 ### `POST /practice-sessions/:id/answers`
 ```json
@@ -171,18 +185,21 @@ Errores: `403` sesión ajena · `404` · `409` sesión `completed`.
   "explanation": "Se convierte 1/2 en 2/4 y se suma: 2/4 + 1/4 = 3/4.",
   "session": { ...Session } }
 ```
-Si con esta respuesta la sesión termina, `session.status` es `completed` y trae `finalLevel` y
-`needsReinforcement`.
+La sesión termina al llegar a `total` respuestas, o antes si ya no quedan ejercicios publicados sin usar.
+Entonces `session.status` es `completed` y trae `finalLevel` y `needsReinforcement`.
 
-| Error | Código |
-|---|---|
-| `chosenOption` fuera de 0..3 o faltante | 400 |
-| Sesión ajena | 403 |
-| Sesión o ejercicio inexistente | 404 |
-| `exerciseId` no es la pregunta pendiente, ya fue respondida o la sesión está `completed` | 409 |
+Además de los errores comunes:
+
+| Error | Código | `error` |
+|---|---|---|
+| `exerciseId` inválido, o `chosenOption` fuera de 0..3 o faltante | 400 | `"Datos inválidos"` + `details` |
+| Ejercicio inexistente | 404 | `"Ejercicio no encontrado"` |
+| `exerciseId` no es la pregunta pendiente o ya fue respondida (también en un doble envío simultáneo) | 409 | `"Esa no es tu pregunta actual o ya la respondiste"` |
+| Sesión `completed` | 409 | `"Esta práctica ya terminó"` |
 
 ### `GET /practice-sessions/mine`
 `200` → `{ "sessions": [ ...Session ] }` ordenadas de la más reciente a la más antigua.
+`400` si `?topicId=` no es un entero positivo.
 
 ## Panel del docente — Sprint 1
 

@@ -53,6 +53,7 @@ const CONFLICT_EXTRA_ALLOWED_FIELDS = Object.freeze(['sessionId'])
 
 const HTTP_STATUS = Object.freeze({
   OK: 200,
+  CREATED: 201,
   BAD_REQUEST: 400,
   UNAUTHORIZED: 401,
   FORBIDDEN: 403,
