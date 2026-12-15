@@ -11,6 +11,12 @@
   --color-error: #b3261e;
   --color-error-fondo: #fdecea;
   --color-secundario-fondo: #e4e7ec;
+  --color-exito: #2e7d32;           /* sobre blanco: ≈ 5.1:1 */
+  --color-exito-fondo: #eaf5ea;
+  --color-aviso-borde: #f2a900;
+  --color-aviso-fondo: #fff1cc;
+  --color-nota-fondo: #eef1f5;
+  --color-elegida-fondo: #e8effa;
   --color-foco: #f2a900;
   --radio: 8px;
   --alto-control: 48px;
@@ -95,9 +101,50 @@ input {
 }
 
 input:focus-visible,
+.opcion:focus-visible,
 .boton:focus-visible {
   outline: 3px solid var(--color-foco);
   outline-offset: 2px;
+}
+
+/* Títulos que reciben el foco por código para que el lector de pantalla los anuncie. */
+[tabindex='-1']:focus {
+  outline: none;
+}
+
+/* Botón grande de una lista: temas y opciones de respuesta. */
+.opcion {
+  display: block;
+  width: 100%;
+  min-height: var(--alto-control);
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--color-borde);
+  border-radius: var(--radio);
+  background: var(--color-fondo);
+  color: var(--color-texto);
+  font: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.boton + .boton {
+  margin-top: 12px;
+}
+
+.aviso {
+  padding: 12px;
+  border: 1px solid var(--color-aviso-borde);
+  border-radius: var(--radio);
+  background: var(--color-aviso-fondo);
+  font-weight: 600;
+}
+
+.nota {
+  padding: 12px;
+  border-radius: var(--radio);
+  background: var(--color-nota-fondo);
 }
 
 .alerta-error {

@@ -62,8 +62,8 @@ Al lado de cada punto indicamos si **ya está hecho** o **cuándo** lo vamos a h
 Revisamos funciones sueltas, sin abrir la app completa.
 
 - **Ya está hecho:** las validaciones (por ejemplo, que una respuesta sea una opción válida), el cálculo
-  del porcentaje de aciertos, cuándo un estudiante necesita ayuda y las reglas de la base de datos.
-- **En el Sprint 1:** la lógica de iniciar sesión, practicar y ver el progreso.
+  del porcentaje de aciertos, cuándo un estudiante necesita ayuda, las reglas de la base de datos y la lógica de iniciar sesión y de practicar.
+- **En el Sprint 1:** la lógica de ver el progreso.
 
 Cada prueba usa una base de datos de prueba que se crea y se borra sola, así ninguna prueba afecta a otra.
 
@@ -73,9 +73,9 @@ Simulamos que alguien usa la app: mandamos un pedido y revisamos que pase por to
 y que la respuesta sea la correcta.
 
 - **Ya está hecho:** que no se pueda entrar sin sesión o con una sesión falsa o vencida, que un estudiante
-  no entre a lo del profesor, que los errores se muestren bien y que la app avise si la base de datos no responde.
-- **En el Sprint 1:** iniciar sesión, practicar y el panel del profesor, revisando que la pregunta llegue
-  sin la respuesta y que nadie vea datos de otros.
+  no entre a lo del profesor, que los errores se muestren bien y que la app avise si la base de datos no responde. También iniciar sesión
+  y practicar: la pregunta llega sin la respuesta y nadie usa la práctica de otro.
+- **En el Sprint 1:** el panel del profesor, revisando que nadie vea datos de otros cursos.
 
 ### 4.3 Pruebas de las pantallas
 
@@ -92,9 +92,19 @@ Se prueban con Vitest y `@vue/test-utils` en `frontend/tests/`, sin llamadas rea
   - `LoginView.test.js`: muestra "Credenciales inválidas" (401) y "Demasiados intentos. Espera unos
     minutos." (429); un error de red muestra un mensaje simple sin detalles técnicos; un texto con HTML se
     muestra como texto (R-11); al entrar, cada rol llega a su pantalla.
+- **Ya está hecho (HU-02b, práctica del estudiante):**
+  - `StudentTopicsView.test.js`: los temas salen agrupados por materia, con el aviso "Esta práctica no afecta
+    tu nota."; si ya había una práctica en curso (409 con `sessionId`), se continúa esa en vez de mostrar un error.
+  - `PracticeView.test.js`: no se puede responder sin elegir ni enviar dos veces; la explicación aparece solo
+    después de responder; resultado correcto e incorrecto; al recargar sale la misma pregunta; el resumen usa
+    el total real (por ejemplo, 5 de 5); una práctica terminada (409) lleva al resumen; los errores se muestran
+    sin detalles técnicos y un texto con HTML se muestra como texto (R-11).
+  - `practice.utils.test.js`: orden de las materias, letras de las opciones y porcentaje redondeado.
+- **Ya está hecho (mala señal, RNF-03):**
+  - `router.test.js` y `App.test.js`: si al recargar no hay internet o el servidor falla, la sesión no se cierra;
+    se ve "Sin conexión. Revisa tu internet e intenta de nuevo." y "Reintentar" vuelve a la misma pantalla.
+    Solo un 401 cierra la sesión.
 - **En el Sprint 1 revisaremos además:**
-  - que la explicación aparezca solo después de responder,
-  - que el resumen muestre bien los aciertos y el porcentaje,
   - que en el panel del profesor aparezcan primero los estudiantes que necesitan ayuda.
 
 ### 4.4 Primero la prueba, después el código (TDD)
@@ -188,24 +198,24 @@ y **Falta** quiere decir que la vamos a hacer más adelante.
 
 | # | Qué revisamos | Qué debería pasar | ¿Ya está? |
 |---|---------------|-------------------|-----------|
-| 25 | Que el profesor entre con su correo | Entra a su panel | Falta |
-| 26 | Que el estudiante entre con su usuario | Entra a sus temas | Falta |
-| 27 | Que no se entre con datos incorrectos | Muestra "Credenciales inválidas", sin decir qué dato falló | Falta |
-| 28 | Que nadie pueda crearse una cuenta solo | No existe esa opción; las cuentas las crea el profesor | Falta |
+| 25 | Que el profesor entre con su correo | Entra a su panel | Sí |
+| 26 | Que el estudiante entre con su usuario | Entra a sus temas | Sí |
+| 27 | Que no se entre con datos incorrectos | Muestra "Credenciales inválidas", sin decir qué dato falló | Sí |
+| 28 | Que nadie pueda crearse una cuenta solo | No existe esa opción; las cuentas las crea el profesor | Sí |
 
 ### 6.6 Practicar
 
 | # | Qué revisamos | Qué debería pasar | ¿Ya está? |
 |---|---------------|-------------------|-----------|
-| 29 | Que el estudiante pueda empezar a practicar un tema | Empieza la práctica | Falta |
-| 30 | Que solo se ofrezcan temas con suficientes ejercicios | Los temas con pocos ejercicios no aparecen | Falta |
-| 31 | Que la pregunta llegue sin la respuesta | El estudiante no puede ver la respuesta antes de contestar | Falta |
-| 32 | Que no se pueda saltar una pregunta | Si pide otra, le vuelve a salir la misma | Falta |
-| 33 | Que diga si acertó o no | Muestra "correcto" o "incorrecto", la respuesta correcta y la explicación | Falta |
-| 34 | Que no se pueda responder dos veces | La segunda respuesta se rechaza | Falta |
-| 35 | Que nadie use la práctica de otro | La app no deja pasar | Falta |
-| 36 | Que la práctica termine sola | Al responder 6 preguntas se cierra y muestra el resultado | Falta |
-| 37 | Que el profesor no pueda practicar | La app no deja pasar | Falta |
+| 29 | Que el estudiante pueda empezar a practicar un tema | Empieza la práctica | Sí |
+| 30 | Que solo se ofrezcan temas con suficientes ejercicios | Los temas con pocos ejercicios no aparecen | Sí |
+| 31 | Que la pregunta llegue sin la respuesta | El estudiante no puede ver la respuesta antes de contestar | Sí |
+| 32 | Que no se pueda saltar una pregunta | Si pide otra, le vuelve a salir la misma | Sí |
+| 33 | Que diga si acertó o no | Muestra "correcto" o "incorrecto", la respuesta correcta y la explicación | Sí |
+| 34 | Que no se pueda responder dos veces | La segunda respuesta se rechaza | Sí |
+| 35 | Que nadie use la práctica de otro | La app no deja pasar | Sí |
+| 36 | Que la práctica termine sola | Al responder 6 preguntas se cierra y muestra el resultado | Sí |
+| 37 | Que el profesor no pueda practicar | La app no deja pasar | Sí |
 
 ### 6.7 Panel del profesor
 
@@ -230,14 +240,20 @@ y **Falta** quiere decir que la vamos a hacer más adelante.
 |---|---------------|-------------------|-----------|
 | 45 | Que cada persona llegue a su pantalla | El estudiante ve sus temas y el profesor su panel | Sí |
 | 46 | Que sin iniciar sesión te mande a iniciar sesión | Aparece la pantalla de inicio de sesión | Sí |
-| 47 | Que la explicación aparezca después de responder | Antes de contestar no se ve; después, sí | Falta |
-| 48 | Que el resumen final se vea bien | Muestra los aciertos, el porcentaje y el nivel | Falta |
+| 47 | Que la explicación aparezca después de responder | Antes de contestar no se ve; después, sí | Sí |
+| 48 | Que el resumen final se vea bien | Muestra los aciertos, el porcentaje y el nivel | Sí |
 | 49 | Que el panel no dependa solo de colores | Cada estado también se dice con palabras | Falta |
 | 50 | Que toda la app funcione de principio a fin | El estudiante practica y el profesor ve su resultado | Falta |
 | 51 | Que la pantalla de ingreso explique el error sin detalles técnicos | Muestra "Credenciales inválidas" o "Demasiados intentos", y si no hay internet, un mensaje simple | Sí |
 | 52 | Que en las pantallas un estudiante no entre a lo del profesor ni al revés | Cada uno vuelve a su propia pantalla | Sí |
 | 53 | Que la sesión no quede abierta en un celular prestado | Se guarda solo mientras la pestaña está abierta, y "Salir" la borra | Sí |
 | 54 | Que una sesión vencida te devuelva al inicio de sesión | Se cierra la sesión y aparece la pantalla de inicio de sesión | Sí |
+| 55 | Que los temas se vean ordenados por materia y con el aviso de la nota | Salen en Matemáticas, Lectura y Ciencias, con "Esta práctica no afecta tu nota." | Sí |
+| 56 | Que se pueda seguir una práctica que quedó a medias | Al elegir el tema se abre esa misma práctica, sin mostrar un error | Sí |
+| 57 | Que no se pueda responder sin elegir una opción | El botón "Responder" está desactivado hasta elegir | Sí |
+| 58 | Que al recargar la página no se pierda la pregunta | Sale la misma pregunta; si la práctica ya terminó, sale el resumen | Sí |
+| 59 | Que un error en la práctica se entienda | Muestra un mensaje simple, sin detalles técnicos, y deja reintentar o volver a temas | Sí |
+| 60 | Que la mala señal no cierre la sesión | Muestra "Sin conexión" con el botón "Reintentar"; solo una sesión vencida vuelve al inicio de sesión | Sí |
 
-**En resumen:** son **54 pruebas**. **30 ya están hechas** y funcionan; las otras **24** las
-haremos cuando construyamos la práctica, el panel del profesor y el resto de las pantallas.
+**En resumen:** son **60 pruebas**. **51 ya están hechas** y funcionan; las otras **9** las
+haremos cuando construyamos el panel del profesor y probemos la app completa.
