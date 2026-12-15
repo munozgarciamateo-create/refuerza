@@ -115,6 +115,12 @@ Se prueban con Vitest y `@vue/test-utils` en `frontend/tests/`, sin llamadas rea
     las fechas salen en hora de Bolivia.
   - `router.test.js` y `api.test.js`: solo el profesor entra a las pantallas nuevas y un 403 no cierra la sesión.
 
+- **Ya está hecho (HU-08, observaciones privadas):**
+  - `StudentObservations.test.js`: lista con fecha; guardar la pone primera y avisa; vacía no se envía; no se
+    envía dos veces; si falla, no se pierde lo escrito; un texto con HTML se muestra como texto (R-11); no queda
+    nada guardado en el navegador.
+  - `StudentPracticesView.test.js`: si las observaciones no cargan, las prácticas se siguen viendo.
+
 ### 4.4 Primero la prueba, después el código (TDD)
 
 Para las funciones nuevas, primero escribimos la prueba, comprobamos que falla y recién después
@@ -126,6 +132,7 @@ La primera vez lo haremos con la dificultad que se adapta al estudiante.
 - Revisar que no se pueda entrar con una sesión falsa o vencida.
 - Revisar que nadie pueda ver o cambiar datos de otra persona.
 - Revisar que no se pueda meter código dañino en los textos.
+- **Ya está hecho (HU-08):** revisar que las observaciones del profesor estén cifradas en la base (R-13).
 - Herramientas automáticas que buscan fallas de seguridad en nuestro código y en los paquetes que usamos.
 
 ### 4.6 Prueba de la app completa (propuesta)
@@ -268,5 +275,17 @@ y **Falta** quiere decir que la vamos a hacer más adelante.
 | 64 | Que las fechas del panel salgan en hora de Bolivia | Una práctica hecha de noche aparece con el día correcto | Sí |
 | 65 | Que el panel muestre solo el nombre del estudiante | No aparece ningún otro dato suyo, y un nombre con código se ve como texto | Sí |
 
-**En resumen:** son **65 pruebas**. **62 ya están hechas** y funcionan; las otras **3** (42, 44 y 50)
+### 6.10 Observaciones privadas del profesor
+
+| # | Qué revisamos | Qué debería pasar | ¿Ya está? |
+|---|---------------|-------------------|-----------|
+| 66 | Que el profesor escriba una observación y la vea en el detalle del estudiante | Aparece primera, con su fecha | Sí |
+| 67 | Que el texto no se pueda leer en la base de datos | En la base solo está cifrado, y dos textos iguales se guardan distintos | Sí |
+| 68 | Que nadie más las lea ni las escriba | Otro profesor o un estudiante no pasan (403) y no se guarda nada | Sí |
+| 69 | Que no se acepten observaciones vacías o demasiado largas | Se rechazan; el máximo es 500 caracteres | Sí |
+| 70 | Que se note si alguien cambió una observación en la base | No se muestra un texto falso: sale un error general, sin detalles | Sí |
+| 71 | Que la app no encienda sin una clave de cifrado válida | Si falta o es corta, avisa cuál falta, sin mostrarla | Sí |
+| 72 | Que un error al guardar no borre lo escrito | El texto sigue en el campo y sale un mensaje simple | Sí |
+
+**En resumen:** son **72 pruebas**. **69 ya están hechas** y funcionan; las otras **3** (42, 44 y 50)
 las haremos al completar las pruebas de seguridad y probar la app completa.

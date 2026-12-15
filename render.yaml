@@ -1,5 +1,5 @@
 # Blueprint de Render (infraestructura como código). Render → New → Blueprint → este repo.
-# Secretos: JWT_SECRET lo genera Render; las contraseñas semilla se escriben a mano en el panel
+# Secretos: JWT_SECRET y OBSERVATIONS_ENCRYPTION_KEY los genera Render; las contraseñas semilla se escriben a mano en el panel
 # (sync: false). Nunca se guardan en el repo.
 services:
   - type: web
@@ -26,6 +26,10 @@ services:
       - key: FRONTEND_URL
         value: https://refuerza.onrender.com
       - key: JWT_SECRET
+        generateValue: true
+      # Cifra las observaciones (R-13). Render genera 32 bytes en base64, justo lo que pide AES-256,
+      # y conserva el valor en los siguientes despliegues.
+      - key: OBSERVATIONS_ENCRYPTION_KEY
         generateValue: true
       - key: SEED_TEACHER_PASSWORD
         sync: false

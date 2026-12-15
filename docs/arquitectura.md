@@ -125,6 +125,7 @@ sube hasta `error.js`, que responde siempre con el mismo formato y sin mostrar d
 | Login que compara la contraseña con bcrypt (también contra un hash ficticio si el usuario no existe) y responde siempre "Credenciales inválidas" | No revela si el usuario existe | `backend/src/services/auth.service.js` |
 | Límite de intentos de login (429): 5 fallos por cuenta e IP y 50 por IP cada 15 min; los aciertos no cuentan. La IP real sale de `TRUST_PROXY_HOPS` | Adivinar contraseñas a la fuerza (R-07) | `backend/src/middleware/rateLimit.js`, `backend/src/config.js`, `render.yaml` |
 | Usuarios devueltos con lista blanca de campos (nunca `passwordHash`); el token lleva solo `{ sub, role }` | Fuga de datos de menores (R-10) | `backend/src/models/user.model.js` |
+| Cifrado AES-256-GCM de las observaciones del docente, con la clave fuera de la base | Notas privadas sobre menores (RN-10, R-13) | `backend/src/utils/encryption.js`, `backend/src/services/observation.service.js` |
 
 ### Planeados
 
@@ -134,7 +135,6 @@ sube hasta `error.js`, que responde siempre con el mismo formato y sin mostrar d
 | Anti-IDOR: verificar que la sesión o el curso sea del usuario | Nadie ve datos de otro estudiante o curso (RN-09) | Sprint 1 |
 | Ocultar `correctOption` y `explanation` antes de responder; mostrar solo `displayName` en el progreso del curso | Evita trampas y fugas de datos (RN-05, RN-10) | Sprint 1 |
 | Validar las entradas de cada endpoint (los validadores de `utils/validators.js` ya existen) | Datos mal formados o fuera de rango | Sprint 1 |
-| Cifrado AES-256-GCM de las observaciones del docente | Notas privadas sobre menores | Parte 2 / Sprint 3 (RN-10, HU-08) |
 
 **Para la defensa:** La tabla separa con honestidad lo que ya funciona de lo que viene. La base
 (revisión de tokens, errores seguros, secretos fuera del código y un CI que bloquea cambios

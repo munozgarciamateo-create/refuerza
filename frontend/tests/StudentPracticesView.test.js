@@ -16,7 +16,11 @@ const PATH = '/docente/cursos/1/estudiantes/3'
 const mountStudent = () => mountAt(PATH, 'estudiante', StudentPracticesView)
 
 function respondSessions(sessions, student = { id: 3, displayName: 'Ana Q.' }) {
-  api.get.mockResolvedValue({ data: { student, sessions } })
+  api.get.mockImplementation((url) =>
+    url.endsWith('/observations')
+      ? Promise.resolve({ data: { observations: [] } })
+      : Promise.resolve({ data: { student, sessions } }),
+  )
 }
 
 beforeEach(() => {
@@ -46,7 +50,7 @@ describe('StudentPracticesView', () => {
     ])
     const { wrapper } = await mountStudent()
 
-    expect(wrapper.findAll('h2').map((title) => title.text())).toEqual([
+    expect(wrapper.findAll('.practicas h2').map((title) => title.text())).toEqual([
       'Ecuaciones lineales',
       'Fracciones',
     ])
@@ -78,6 +82,26 @@ describe('StudentPracticesView', () => {
     const { wrapper } = await mountStudent()
 
     expect(wrapper.text()).toContain('Todavía no practicó.')
+  })
+
+  it('muestra las observaciones del estudiante debajo de sus prácticas (HU-08)', async () => {
+    const { wrapper } = await mountStudent()
+
+    expect(api.get).toHaveBeenCalledWith('/courses/1/students/3/observations')
+    expect(wrapper.text()).toContain('Observaciones privadas')
+  })
+
+  it('si fallan las observaciones, las prácticas se siguen viendo', async () => {
+    const practices = { student: { id: 3, displayName: 'Ana Q.' }, sessions: [buildPractice()] }
+    api.get.mockImplementation((url) =>
+      url.endsWith('/observations')
+        ? Promise.reject(httpError(500))
+        : Promise.resolve({ data: practices }),
+    )
+    const { wrapper } = await mountStudent()
+
+    expect(wrapper.find('.practicas').text()).toContain('Fracciones')
+    expect(wrapper.find('[role="alert"]').text()).toBe('Algo salió mal. Intenta de nuevo.')
   })
 
   it('un 403 muestra un mensaje claro, no cierra la sesión y deja volver al curso', async () => {
