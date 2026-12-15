@@ -57,6 +57,10 @@ La auditoría confirmó en el código que estas protecciones ya están bien hech
   Sprint 1 (R-07 a R-11) se escriben con `/tdd` junto con cada endpoint.
 - R-04 (aceptado) no lleva prueba propia: lo cubre la prueba del máximo de 2 horas (R-03).
 - R-12 lo vigila el CI con Semgrep en cada push.
+- Semgrep: la regla `ajinabraham.njsscan.good.good_ratelimiting.rate_limit_control` (en
+  `backend/src/middleware/rateLimit.js`) se descartó como **falso positivo** y se excluye por ID exacto en
+  `.github/workflows/ci.yml`. Es informativa (categoría "good"): avisa de que el límite de intentos de R-07
+  **sí** existe, no de una vulnerabilidad, igual que las reglas `good_helmet_checks` ya excluidas.
 - **Pruebas SE-01 a SE-03 (Taller A.4).** Prueban las piezas reales (`authenticate`, `authorize`, los
   validadores y el manejador de errores) montadas en una app de prueba dentro de `security.test.js` y, desde
   HU-01a, también los endpoints reales `POST /api/auth/login` y `GET /api/auth/me`:

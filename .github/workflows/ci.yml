@@ -103,8 +103,10 @@ jobs:
       - name: Escaneo Semgrep (JavaScript + seguridad)
         # Reglas públicas del registro: no requiere token ni secretos.
         # --error: el job falla si hay algún hallazgo.
-        # --exclude-rule: las reglas njsscan "good_helmet_checks" son informativas (categoría "good"):
-        # avisan de que helmet SÍ está activo en backend/src/app.js, no de una vulnerabilidad.
+        # --exclude-rule: las reglas njsscan de categoría "good" son informativas, no vulnerabilidades:
+        # "good_helmet_checks" avisa de que helmet SÍ está activo (backend/src/app.js) y
+        # "good_ratelimiting.rate_limit_control" avisa de que SÍ hay límite de intentos de login
+        # (backend/src/middleware/rateLimit.js, R-07).
         # Se excluyen por ID exacto (no por prefijo) para no ocultar ninguna otra regla.
         run: >
           semgrep scan
@@ -118,6 +120,7 @@ jobs:
           --exclude-rule ajinabraham.njsscan.good.good_helmet_checks.helmet_header_nosniff
           --exclude-rule ajinabraham.njsscan.good.good_helmet_checks.helmet_header_x_powered_by
           --exclude-rule ajinabraham.njsscan.good.good_helmet_checks.helmet_header_xss_filter
+          --exclude-rule ajinabraham.njsscan.good.good_ratelimiting.rate_limit_control
           --error
           --metrics=off
           --exclude node_modules
