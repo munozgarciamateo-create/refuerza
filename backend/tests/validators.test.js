@@ -8,6 +8,9 @@ const {
   calculateAccuracyPercent,
   needsReinforcement,
   clampLevel,
+  parseId,
+  validateId,
+  validateAnswerInput,
 } = require('../src/utils/validators')
 const { ValidationError } = require('../src/utils/errors')
 const {
@@ -210,5 +213,48 @@ describe('clampLevel', () => {
     [3, 3],
   ])('%i → %i', (level, expected) => {
     expect(clampLevel(level)).toBe(expected)
+  })
+})
+
+describe('parseId (ids de la URL)', () => {
+  it.each([
+    ['1', 1],
+    ['42', 42],
+    [7, 7],
+  ])('%j → %i', (value, expected) => {
+    expect(parseId(value)).toBe(expected)
+  })
+
+  it.each(['', '0', '-1', '1.5', '1e3', '0x10', ' 1', '1 OR 1=1', '9007199254740993', ['1'], {}, null, undefined])(
+    '%j no es un id → null',
+    (value) => {
+      expect(parseId(value)).toBeNull()
+    },
+  )
+})
+
+describe('validateId', () => {
+  it('un entero positivo es válido', () => {
+    expect(validateId('topicId', 1)).toEqual([])
+  })
+
+  it.each([0, -1, 1.5, '1', null, undefined])('%j → detalle con el campo indicado', (value) => {
+    expect(validateId('topicId', value)).toEqual([
+      { field: 'topicId', message: 'Debe ser un identificador válido' },
+    ])
+  })
+})
+
+describe('validateAnswerInput (RN-06)', () => {
+  const fieldsOf = (input) => validateAnswerInput(input).map((detail) => detail.field)
+
+  it.each([0, 3])('acepta la opción límite %i', (chosenOption) => {
+    expect(fieldsOf({ exerciseId: 1, chosenOption })).toEqual([])
+  })
+
+  it('señala cada campo inválido', () => {
+    expect(fieldsOf({ exerciseId: 0, chosenOption: 0 })).toEqual(['exerciseId'])
+    expect(fieldsOf({ exerciseId: 1, chosenOption: 4 })).toEqual(['chosenOption'])
+    expect(fieldsOf(undefined)).toEqual(['exerciseId', 'chosenOption'])
   })
 })

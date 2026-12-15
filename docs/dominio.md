@@ -88,6 +88,7 @@ No se guardan: fecha de nacimiento, CI, dirección, teléfono, correo ni foto de
 | current_exercise_id | entero | ejercicio entregado y aún no respondido (nulo si no hay) |
 | correct_streak / wrong_streak | entero | rachas para la adaptación (RN-07) |
 | answered_count / correct_count | entero | contadores |
+| total_questions | entero | preguntas que tendrá la sesión: mínimo entre `PRACTICE_SESSION_SIZE` y los ejercicios publicados del tema al crearla; no cambia después (RN-08) |
 | final_level | entero | nivel al terminar |
 | needs_reinforcement | booleano | calculado al terminar (RN-08) |
 | started_at / completed_at | fecha-hora | |
@@ -139,7 +140,7 @@ números sueltos en la lógica.**
 | RN-05 | **Siguiente pregunta:** un ejercicio `published` del tema, del `current_level`, que no se haya usado en la sesión. Si no queda ninguno en ese nivel, se usa el nivel más cercano disponible. La respuesta **nunca** incluye `correct_option` ni `explanation`. Si ya hay una pregunta pendiente, se devuelve la misma (no se "salta" preguntas pidiendo otra). | 409 si la sesión no está `in_progress` |
 | RN-06 | **Responder:** solo el dueño de la sesión, solo la pregunta pendiente (`current_exercise_id`) y solo una vez. La respuesta devuelve `isCorrect`, `correctOption` y `explanation`. El intento es **inmutable**. | 403 / 409 / 400 |
 | RN-07 | **Adaptación de dificultad:** `STREAK_TO_LEVEL_UP` aciertos seguidos → sube un nivel (máx. `MAX_LEVEL`); `STREAK_TO_LEVEL_DOWN` errores seguidos → baja un nivel (mín. `MIN_LEVEL`). Al cambiar de nivel, las dos rachas vuelven a 0. *(Se implementa en la Parte 2 del taller con `/tdd`; en la Parte 1 el nivel se mantiene fijo.)* | — |
-| RN-08 | La sesión pasa a `completed` al responder `PRACTICE_SESSION_SIZE` preguntas o cuando no quedan ejercicios disponibles. Se guarda `final_level` y `needs_reinforcement = (aciertos / respondidas × 100) < REINFORCEMENT_THRESHOLD_PERCENT`. | — |
+| RN-08 | Al crear la sesión se guarda su total de preguntas: el mínimo entre `PRACTICE_SESSION_SIZE` y los ejercicios publicados del tema. La sesión pasa a `completed` al responder ese total o cuando no quedan ejercicios disponibles (por ejemplo, si se archivaron). Se guarda `final_level` y `needs_reinforcement = (aciertos / respondidas × 100) < REINFORCEMENT_THRESHOLD_PERCENT`. | — |
 | RN-09 | **Anti-IDOR:** un `student` solo ve sus sesiones y su progreso; un `teacher` solo ve estudiantes de **sus** cursos. Acceso a recurso ajeno → 403. | 403 |
 | RN-10 | **Protección de menores:** solo datos ficticios en desarrollo y pruebas; la API nunca devuelve `password_hash`; los logs no registran respuestas ni nombres de estudiantes; las observaciones privadas del docente sobre un estudiante se guardarán cifradas (AES-256-GCM, Parte 2). | — |
 | RN-11 | Nada se borra físicamente: los ejercicios se archivan y las sesiones e intentos se conservan (trazabilidad del progreso). | — |
@@ -164,7 +165,7 @@ stateDiagram-v2
     state "Sesión de práctica" as S {
         [*] --> in_progress: student inicia (RN-04)
         in_progress --> in_progress: pide pregunta (RN-05) / responde (RN-06, RN-07)
-        in_progress --> completed: 6 respuestas o sin ejercicios (RN-08)
+        in_progress --> completed: total respondido (máx. 6) o sin ejercicios (RN-08)
         completed --> [*]
     }
 ```

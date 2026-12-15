@@ -1,4 +1,4 @@
-// Pruebas de los riesgos de docs/security-plan.md (R-01, R-02, R-03, R-05, R-06, R-07, R-10) y SE-01 a SE-04.
+// Pruebas de los riesgos de docs/security-plan.md (R-01, R-02, R-03, R-05, R-06, R-07, R-08, R-09, R-10) y SE-01 a SE-04.
 // Solo valores ficticios.
 const express = require('express')
 const request = require('supertest')
@@ -6,6 +6,7 @@ const jwt = require('jsonwebtoken')
 const app = require('../src/app')
 const config = require('../src/config')
 const { nextTestIp } = require('./helpers/ip')
+const practiceHelper = require('./helpers/practice')
 const { authenticate, authorize } = require('../src/middleware/auth')
 const { notFound, errorHandler } = require('../src/middleware/error')
 const { ConflictError } = require('../src/utils/errors')
@@ -219,7 +220,7 @@ describe('SE-04: cabeceras de seguridad de helmet', () => {
 // ---------------------------------------------------------------------------
 // SE-01 a SE-03: piezas reales (authenticate, authorize, validadores y errorHandler)
 // montadas en una app de prueba, y además los endpoints reales de /api/auth (HU-01a).
-// Temas, sesiones y cursos llegan con sus historias del Sprint 1.
+// Las sesiones de práctica reales (HU-02a) se prueban al final; los cursos llegan con HU-03.
 // ---------------------------------------------------------------------------
 
 const SECRET = process.env.JWT_SECRET
@@ -323,8 +324,8 @@ describe('SE-01: autenticación (token vencido o alterado → 401)', () => {
 })
 
 // SE-02 hoy: authorize corta por rol con 403 antes de mirar los datos.
-// Queda para el Sprint 1: verificar EN LA BASE que el recurso sea del usuario (RN-09, R-08):
-// un docente no ve cursos ajenos y un estudiante solo ve sus propias sesiones.
+// Que un estudiante solo use sus propias sesiones se prueba al final, con las rutas reales (HU-02a).
+// Queda para HU-03: verificar EN LA BASE que un docente no vea cursos ajenos (RN-09, R-08).
 describe('SE-02: RBAC (acción de otro rol → 403)', () => {
   const testApp = securityApp()
 
@@ -670,5 +671,143 @@ describe('R-10: la API nunca devuelve passwordHash', () => {
   it('R-10: el token lleva solo { sub, role } (sin nombre, curso ni hash)', async () => {
     const payload = jwt.decode(await realToken())
     expect(Object.keys(payload).sort()).toEqual(['exp', 'iat', 'role', 'sub'])
+  })
+})
+
+// ---------------------------------------------------------------------------
+// HU-02a: práctica real (/api/practice-sessions) con tokens del login real.
+// ---------------------------------------------------------------------------
+
+const PRACTICE_URL = '/api/practice-sessions'
+const OTHER_STUDENT_LOGIN = 'luis.m'
+
+function practiceApi(token) {
+  const authorization = bearer(token)
+  return {
+    get: (path) => request(app).get(`${PRACTICE_URL}${path}`).set('Authorization', authorization),
+    post: (path, body) =>
+      request(app).post(`${PRACTICE_URL}${path}`).set('Authorization', authorization).send(body),
+  }
+}
+
+// Ana con una sesión en curso y su primera pregunta pendiente.
+async function pendingPractice() {
+  practiceHelper.resetPractice()
+  const ana = practiceApi(await realToken())
+  const started = await ana.post('', { topicId: practiceHelper.seedTopicId() })
+  expect(started.status).toBe(201)
+  const sessionId = started.body.session.id
+  const next = await ana.get(`/${sessionId}/next`)
+  expect(next.status).toBe(200)
+  return { ana, sessionId, started, next, exerciseId: next.body.question.exerciseId }
+}
+
+describe('SE-02 (real) / R-08: nadie usa la sesión de práctica de otro', () => {
+  const SESSION_ACTIONS = [
+    ['GET /:id', (api, { sessionId }) => api.get(`/${sessionId}`)],
+    ['GET /:id/next', (api, { sessionId }) => api.get(`/${sessionId}/next`)],
+    [
+      'POST /:id/answers',
+      (api, { sessionId, exerciseId }) =>
+        api.post(`/${sessionId}/answers`, { exerciseId, chosenOption: 0 }),
+    ],
+    ['POST /:id/answers con cuerpo inválido', (api, { sessionId }) => api.post(`/${sessionId}/answers`, {})],
+  ]
+  const INTRUDERS = [
+    ['otro estudiante', OTHER_STUDENT_LOGIN, STUDENT_PASSWORD],
+    ['un docente', TEACHER_LOGIN, TEACHER_PASSWORD],
+  ]
+
+  describe.each(INTRUDERS)('%s', (_quien, login, password) => {
+    it.each(SESSION_ACTIONS)('R-08: %s de una sesión ajena → 403 y nada cambia', async (_ruta, act) => {
+      const practice = await pendingPractice()
+      const antes = practiceHelper.sessionRow(practice.sessionId)
+
+      const res = await act(practiceApi(await realToken(login, password)), practice)
+      expect(res.status).toBe(403)
+      expect(res.body).toEqual(FORBIDDEN)
+      expect(practiceHelper.sessionRow(practice.sessionId)).toEqual(antes)
+      expect(practiceHelper.attemptRows(practice.sessionId)).toEqual([])
+    })
+  })
+
+  it('R-08: /mine de otro estudiante no muestra la sesión ajena', async () => {
+    await pendingPractice()
+    const luis = practiceApi(await realToken(OTHER_STUDENT_LOGIN))
+    const res = await luis.get('/mine')
+    expect(res.status).toBe(200)
+    expect(res.body).toEqual({ sessions: [] })
+  })
+})
+
+describe('R-09: la respuesta correcta no se ve antes de responder', () => {
+  const ANSWER_KEYS = ['correctOption', 'correct_option', 'explanation']
+
+  function expectNoAnswer(res, exerciseId) {
+    for (const key of ANSWER_KEYS) {
+      expect(res.text).not.toContain(`"${key}"`)
+    }
+    expect(res.text).not.toContain(practiceHelper.answerKey(exerciseId).explanation)
+  }
+
+  it('R-09: ni al empezar, ni en /next, ni en GET de la sesión, ni en /mine', async () => {
+    const { ana, sessionId, started, next, exerciseId } = await pendingPractice()
+    const session = await ana.get(`/${sessionId}`)
+    const mine = await ana.get('/mine')
+    expect([session.status, mine.status]).toEqual([200, 200])
+    for (const res of [started, next, session, mine]) {
+      expectNoAnswer(res, exerciseId)
+    }
+  })
+
+  it('R-09: responder una pregunta que no es la actual → 409, sin revelar su respuesta', async () => {
+    const { ana, sessionId, exerciseId } = await pendingPractice()
+    const otherId = practiceHelper.otherExerciseId(exerciseId)
+    const res = await ana.post(`/${sessionId}/answers`, { exerciseId: otherId, chosenOption: 0 })
+    expect(res.status).toBe(409)
+    expectNoAnswer(res, otherId)
+    expect(practiceHelper.attemptRows(sessionId)).toEqual([])
+  })
+
+  it('R-09: doble respuesta simultánea → una sola gana (200 y 409) y un solo intento', async () => {
+    const { ana, sessionId, exerciseId } = await pendingPractice()
+    const responses = await Promise.all(
+      [0, 1].map((chosenOption) => ana.post(`/${sessionId}/answers`, { exerciseId, chosenOption })),
+    )
+    expect(responses.map((res) => res.status).sort()).toEqual([200, 409])
+    expectNoAnswer(
+      responses.find((res) => res.status === 409),
+      exerciseId,
+    )
+    expect(practiceHelper.attemptRows(sessionId)).toHaveLength(1)
+    expect(practiceHelper.sessionRow(sessionId).answered_count).toBe(1)
+  })
+
+  it('RN-04: doble inicio simultáneo → una sola sesión (201 y 409)', async () => {
+    practiceHelper.resetPractice()
+    const ana = practiceApi(await realToken())
+    const body = { topicId: practiceHelper.seedTopicId() }
+    const responses = await Promise.all([ana.post('', body), ana.post('', body)])
+    expect(responses.map((res) => res.status).sort()).toEqual([201, 409])
+  })
+})
+
+describe('SE-03 (real): inyección y XSS en la práctica → 400, nunca 500', () => {
+  it.each(ATTACK_PAYLOADS)('SE-03: "%s" en :id, topicId y exerciseId', async (carga) => {
+    const { ana, sessionId } = await pendingPractice()
+    const encoded = encodeURIComponent(carga)
+    const responses = await Promise.all([
+      ana.get(`/${encoded}`),
+      ana.get(`/${encoded}/next`),
+      ana.post(`/${encoded}/answers`, { exerciseId: 1, chosenOption: 0 }),
+      ana.get(`/mine?topicId=${encoded}`),
+      ana.post('', { topicId: carga }),
+      ana.post(`/${sessionId}/answers`, { exerciseId: carga, chosenOption: carga }),
+    ])
+    for (const res of responses) {
+      expect(res.status).toBe(400)
+      expect(res.body.error).toBe('Datos inválidos')
+      expect(res.text).not.toContain(carga)
+    }
   })
 })
