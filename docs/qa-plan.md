@@ -1,7 +1,7 @@
 # Plan de Pruebas — Refuerza
 
 Proyecto: **Refuerza, una app para que estudiantes de secundaria practiquen y reciban ayuda a su ritmo**
-Versión: **0.2** (Sprint 1)
+Versión: **1.0** (cierre del proyecto)
 Fecha: **2026-12-15**
 
 Herramientas: Vue (pantallas), Node.js con Express (servidor), SQLite (base de datos),
@@ -52,7 +52,23 @@ Lo que queremos lograr:
 - **Muchísimos usuarios al mismo tiempo:** es un proyecto académico, no lo necesitamos.
 - **Datos reales de estudiantes:** nunca. Todas las pruebas usan datos inventados para cuidar a los menores.
 
-<!-- Pendiente: 3. Partes de la app que se prueban, 5. Herramientas y secciones 7 a 13. -->
+## 3. Partes de la app que se prueban
+
+| Parte | Qué hace | Dónde están sus pruebas |
+|-------|----------|-------------------------|
+| Base de datos | Guarda la información y rechaza datos incorrectos | `backend/tests/db.test.js` |
+| Configuración | No deja encender la app si falta una clave o es débil | `config.test.js`, `security.test.js` |
+| Validaciones y errores | Revisan lo que escribe la gente y responden siempre igual | `validators.test.js`, `errors.test.js`, `error.middleware.test.js` |
+| Inicio de sesión y permisos (HU-01) | Cada persona entra con su cuenta y ve solo lo suyo | `auth.test.js`, `auth.service.test.js`, `auth.middleware.test.js` |
+| Temas y práctica (HU-02) | Preguntas, respuestas, explicación y resumen | `topics.test.js`, `practice.test.js`, `practice.service.test.js` |
+| Panel del profesor (HU-03) | Cursos, progreso y quién necesita refuerzo | `courses.test.js` |
+| Dificultad que se adapta (HU-04) | Sube o baja el nivel | `difficulty.service.test.js`, `practice.service.test.js`, `practice.test.js` |
+| Cuentas de estudiantes (HU-06 y HU-09) | Crear cuentas y reiniciar contraseñas | `students.test.js` |
+| Observaciones privadas (HU-08) | Se guardan cifradas y solo las lee quien las escribió | `observations.test.js`, `encryption.test.js` |
+| Ejercicios del profesor (HU-05) | Crear, editar, publicar y archivar | `exercises.test.js` |
+| Salud y entrega de las pantallas | Avisa si la app está viva y sirve las pantallas en producción | `health.test.js`, `frontend.test.js` |
+| Seguridad de todo lo anterior | Un grupo de pruebas por cada riesgo de `docs/security-plan.md` | `security.test.js` |
+| Pantallas | Lo que ve cada persona en el navegador | `frontend/tests/` (detalle en la sección 4.3) |
 
 ## 4. Estrategia de pruebas
 
@@ -163,6 +179,8 @@ Así hicimos la dificultad que se adapta al estudiante (HU-04).
 - Revisar que no se pueda entrar con una sesión falsa o vencida.
 - Revisar que nadie pueda ver o cambiar datos de otra persona.
 - Revisar que no se pueda meter código dañino en los textos.
+- **Ya está hecho:** las pruebas de los riesgos de `docs/security-plan.md` están en `backend/tests/security.test.js`. Falta
+  probar una sesión falsa o vencida directamente en la práctica y en el panel (caso 42).
 - **Ya está hecho (HU-08):** revisar que las observaciones del profesor estén cifradas en la base (R-13).
 - Herramientas automáticas que buscan fallas de seguridad en nuestro código y en los paquetes que usamos.
 
@@ -188,7 +206,21 @@ Al terminar cada sprint revisamos que cada historia de usuario cumpla lo que pro
 | Pruebas del servidor | `cd backend && npm test` |
 | Pruebas de las pantallas | `cd frontend && npm test` |
 | Revisar que las pantallas se armen bien | `cd frontend && npm run build` |
-| Revisar los paquetes que usamos | `npm audit --audit-level=high` |
+| Revisar los paquetes que usamos | `npm audit --audit-level=high` (en `backend/` y en `frontend/`) |
+| Revisar el estilo del código | `npm run lint` (en `backend/` y en `frontend/`) |
+
+## 5. Herramientas
+
+| Herramienta | Para qué la usamos |
+|-------------|--------------------|
+| Vitest | Corre todas las pruebas automáticas, del servidor y de las pantallas |
+| Supertest | Simula pedidos a la API sin abrir un navegador |
+| SQLite en memoria | Base de datos de prueba que se crea y se borra sola |
+| `@vue/test-utils` y jsdom | Abren las pantallas de Vue dentro de la prueba, sin navegador |
+| ESLint | Revisa el código; también prohíbe `v-html`, que abriría la puerta a código dañino (R-11) |
+| `npm audit` | Busca fallas conocidas en los paquetes; con nivel alto o crítico, el CI falla |
+| Semgrep | Busca fallas de seguridad en nuestro código |
+| GitHub Actions (CI) | Corre todo lo anterior solo, en cada push y en cada pull request |
 
 ## 6. Lista de casos de prueba
 
@@ -278,7 +310,7 @@ y **Falta** quiere decir que la vamos a hacer más adelante.
 |---|---------------|-------------------|-----------|
 | 42 | Que no se pueda entrar con una sesión falsa o vencida a la práctica ni al panel | La app no deja pasar | Falta |
 | 43 | Que nadie pueda ver ni cambiar datos de otra persona | La app no deja pasar | Sí |
-| 44 | Que no se pueda meter código dañino en los textos | Se rechaza o se guarda como texto normal, sin romper la app | Falta |
+| 44 | Que no se pueda meter código dañino en los textos | Se rechaza o se guarda como texto normal, sin romper la app | Sí |
 
 ### 6.9 Pantallas
 
@@ -363,5 +395,116 @@ y **Falta** quiere decir que la vamos a hacer más adelante.
 | 101 | Que un ejercicio con código se vea como texto | El enunciado, las opciones y la explicación no ejecutan nada | Sí |
 | 102 | Que un error al guardar no borre lo escrito | Los textos siguen en el formulario y sale un mensaje simple | Sí |
 
-**En resumen:** son **102 pruebas**. **99 ya están hechas** y funcionan; las otras **3** (42, 44 y 50)
-las haremos al completar las pruebas de seguridad y probar la app completa.
+**En resumen:** son **102 casos**. **100 ya están hechos** y funcionan. Faltan **2**:
+
+- **Caso 42:** hoy se prueba que sin sesión no se entra a la práctica ni al panel, y que una sesión falsa o vencida se
+  rechaza en `/api/auth/me` y en una app de prueba. Todas las rutas usan la misma revisión (`authenticate`), pero falta probarlo
+  directamente en la práctica y en el panel.
+- **Caso 50:** falta una prueba que recorra la app completa en el navegador.
+
+> Un "caso" es una cosa que revisamos. Cada caso puede tener varias pruebas automáticas, por eso los números de la
+> sección 13 son más grandes.
+
+## 7. Datos de prueba
+
+- **Todo es inventado.** Nunca usamos nombres, notas ni datos de estudiantes reales (RN-10).
+- Los profesores, estudiantes, cursos, temas y 30 ejercicios de ejemplo están en `docs/dominio.md` §9.
+- Las contraseñas y claves de las pruebas se generan al azar cada vez (`backend/tests/setup.js`). No hay ninguna escrita en el código.
+- Cada archivo de pruebas del servidor usa su propia base en memoria. No toca la base de desarrollo ni la de la demo.
+- En las pruebas de pantallas no hay llamadas reales al servidor: las respuestas son inventadas.
+- Para probar ataques usamos textos conocidos, como `' OR '1'='1` y `<script>alert(1)</script>`.
+
+## 8. Dónde corremos las pruebas
+
+| Lugar | Qué se revisa | Datos |
+|-------|---------------|-------|
+| Computadora de cada uno | Todas las pruebas automáticas antes de subir cambios | Inventados, en memoria |
+| GitHub Actions (CI) | Lint, pruebas, paquetes, armado de las pantallas y Semgrep | Inventados, en memoria |
+| Docker Compose en local | Que la imagen completa encienda y responda | Semilla inventada, en un volumen |
+| Render (https://refuerza.onrender.com) | Prueba rápida después de publicar (`docs/operaciones.md`) | Semilla inventada, se borra en cada reinicio |
+
+Hace falta Node.js 22.22.2 o más nuevo de la versión 22, o 24.15 en adelante.
+
+## 9. Cuándo empezamos y cuándo damos algo por terminado
+
+**Empezamos a probar una historia cuando:**
+
+- sus reglas están escritas en `docs/dominio.md` y sus rutas en `docs/api.md`,
+- y el equipo aprobó el plan de trabajo.
+
+**Una historia está terminada cuando:**
+
+- cada regla tiene al menos una prueba, también de los casos en el límite,
+- pasan el lint, las pruebas, la revisión de paquetes, el armado de las pantallas y Semgrep,
+- el pull request se revisó y se juntó a `main`,
+- y los documentos dicen lo mismo que el código.
+
+**Paramos y arreglamos primero si:** falla una prueba de seguridad, alguien puede ver datos que no son suyos o el CI de
+`main` está en rojo. Con el CI en rojo, la app no se publica.
+
+## 10. Quién hace qué
+
+| Tarea | Quién |
+|-------|-------|
+| Aprobar los planes y revisar los pull requests | El equipo |
+| Escribir código y pruebas | El equipo, con ayuda de Claude Code |
+| Correr las pruebas en cada cambio | GitHub Actions, de forma automática |
+| Hacer las pruebas a mano (4.7) y anotar el resultado | **Pendiente:** decidir quién |
+| Mantener el registro de defectos (sección 14) | **Pendiente:** decidir quién |
+
+Equipo: Leandro Ayaviri, Augusto Guzman, Oscar Lopez, Mateo Muñoz García y Julian Arduz.
+
+## 11. Calendario
+
+Las fechas salen del historial de Git.
+
+| Fecha | Qué se hizo |
+|-------|-------------|
+| 2026-12-10 | Primeras pruebas: base de datos, validaciones, permisos y errores |
+| 2026-12-11 | Primera versión de este plan |
+| 2026-12-12 | El CI empieza a correr las pruebas solo |
+| 2026-12-14 | Pruebas de seguridad SE-01 a SE-04 y ensayo del CI en rojo (se quitó `helmet` a propósito) |
+| 2026-12-15 | Pruebas de HU-01, 02, 03, 04, 05, 06, 08 y 09, y cierre de este plan |
+| **Pendiente, sin fecha** | Casos 42 y 50, y pruebas a mano |
+
+## 12. Riesgos de las pruebas
+
+| Qué puede salir mal | Qué hacemos |
+|---------------------|-------------|
+| Las pruebas de pantallas usan respuestas inventadas: si la API cambia, podrían seguir pasando | `docs/api.md` es el contrato y se actualiza junto con el código. El caso 50 lo cubriría mejor |
+| La IA escribe una prueba que pasa siempre y no revisa nada | Primero vemos fallar la prueba (TDD) y leemos cada prueba antes de aceptarla |
+| Las herramientas avisan de problemas que no existen (falsos positivos) | Revisamos cada aviso; si es falso, lo anotamos en la sección 14 y, si hace falta, excluimos solo esa regla |
+| La demo pierde sus datos al reiniciarse | Está explicado en `docs/operaciones.md`. No afecta a las pruebas automáticas |
+| Un cambio de último momento rompe algo | No se junta a `main` si alguna prueba falla |
+
+## 13. Resultados
+
+Corridos el **2026-12-15** en una computadora del equipo, sobre el código del commit `f70a6eb` de `main`, que ya incluye la HU-05:
+
+| Revisión | Resultado |
+|----------|-----------|
+| Pruebas del servidor | 661 de 661 pasan (20 archivos) |
+| Pruebas de las pantallas | 196 de 196 pasan (17 archivos) |
+| Lint del servidor y de las pantallas | Sin errores |
+| Armado de las pantallas (`npm run build`) | Correcto |
+| Revisión de paquetes (`npm audit --audit-level=high`) | Nada alto ni crítico. Quedan avisos moderados: 2 en `backend/` y 5 en `frontend/` |
+| [CI en `main`](https://github.com/munozgarciamateo-create/refuerza/actions/runs/49637809444) para ese mismo commit | En verde: servidor, pantallas, Semgrep y despliegue |
+
+**Pendiente de comprobar:**
+
+- **Pruebas a mano (4.7):** no hay un registro de celular, teclado e internet lento.
+- **Cobertura:** no medimos qué porcentaje del código recorren las pruebas, así que no damos un número.
+
+## 14. Registro de defectos
+
+Aquí anotamos lo que encontramos, también los avisos que resultaron falsos. Otros errores de la IA están en
+`docs/prompts-log.md`.
+
+| # | Qué pasó | Historia | Tipo | Qué hicimos | Qué lo cuida ahora | Estado |
+|---|----------|----------|------|-------------|--------------------|--------|
+| D-01 | Semgrep puso el CI en rojo con la regla `rate_limit_control`, en el límite de intentos de login | HU-01a | Falso positivo: la regla avisa que el límite **sí** existe | Excluimos solo esa regla, por su nombre exacto y con un comentario (`.github/workflows/ci.yml`, commit `26a637d`) | Las pruebas R-07 comprueban que el límite funciona | Cerrado |
+| D-02 | En un tema con 5 ejercicios, la práctica decía "5 de 6": prometía una pregunta que no existía | HU-02a | Error de lógica: se usaba siempre el total de 6 | El total se calcula al empezar (6, o menos si el tema tiene menos ejercicios) y queda guardado en la práctica (RN-08, commit `a4e6743`) | `practice.service.test.js` ("Pregunta 5 de 5") y `PracticeView.test.js` | Cerrado |
+| D-03 | Al recargar sin internet, o si el servidor fallaba, la app cerraba la sesión | Venía de HU-01b; se arregló en HU-02b | Error: la guardia del router trataba cualquier fallo como una sesión vencida | Solo un 401 cierra la sesión; en los otros casos sale "Sin conexión" y "Reintentar" (commit `212afda`) | `router.test.js` y `App.test.js` | Cerrado |
+| D-04 | Semgrep puso el CI en rojo porque dos constantes parecían secretos | HU-06 y HU-09 | Falso positivo: eran la lista de letras para la contraseña temporal y un mensaje de error | Les cambiamos el nombre (`UNAMBIGUOUS_CHARACTERS` y `DUPLICATE_ACCOUNT_MESSAGE`), sin apagar ninguna regla (commit `7bcee7b`) | Semgrep sigue activo en cada push | Cerrado |
+
+**Defectos abiertos conocidos:** ninguno anotado hasta hoy.
