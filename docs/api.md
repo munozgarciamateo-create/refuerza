@@ -52,7 +52,7 @@ Mensajes comunes (middleware):
 | 409 | Conflicto de negocio: username duplicado, transición de estado inválida, sesión ya activa, pregunta ya respondida, tema sin ejercicios suficientes (solo con los campos extra permitidos: hoy `sessionId`) |
 | 413 | Cuerpo de la petición demasiado grande (más de 5 KB) |
 | 415 | Charset o codificación del cuerpo no soportados |
-| 429 | Demasiados intentos (rate limiting, Parte 2) |
+| 429 | Demasiados intentos de login (R-07): `"Demasiados intentos. Espera unos minutos."` |
 | 500 | Error inesperado (mensaje genérico) |
 
 La API responde en **camelCase**; la base de datos usa **snake_case**. La conversión se hace
@@ -102,14 +102,26 @@ Para `teacher`: `{ "id": 1, "role": "teacher", "displayName": "Prof. Rosa Vargas
 ```json
 { "login": "ana.q", "password": "<SEED_STUDENT_PASSWORD>" }
 ```
-`login` es el email (docente) o el `username` (estudiante).
-`200` → `{ "token": "<jwt>", "user": { ...User } }`
-`400` datos faltantes · `401` → `{ "error": "Credenciales inválidas" }` (mismo mensaje si el usuario no existe o la contraseña es incorrecta).
+`login` es el email (docente) o el `username` (estudiante); se compara sin distinguir mayúsculas.
+`200` → `{ "token": "<jwt>", "user": { ...User } }` (token HS256 con solo `{ sub, role }`, dura `JWT_EXPIRES_IN`).
+
+| Error | Código | `error` |
+|---|---|---|
+| `login` o `password` faltante, vacío o que no es texto | 400 | `"Datos inválidos"` + `details` (`field`: `login` / `password`) |
+| Usuario inexistente o contraseña incorrecta | 401 | `"Credenciales inválidas"` (mismo mensaje y tiempo parecido en ambos casos) |
+| Demasiados intentos fallidos (R-07) | 429 | `"Demasiados intentos. Espera unos minutos."` |
+
+**Límite de intentos (R-07):** solo cuentan los intentos fallidos (los correctos no), en una ventana
+de 15 minutos: como máximo 5 por cuenta desde una misma IP (`MAX_FAILED_LOGINS_PER_ACCOUNT`) y 50 por
+IP sumando todas las cuentas (`MAX_FAILED_LOGINS_PER_IP`). Al superarlo, incluso la contraseña correcta
+recibe 429 hasta que pase la ventana. Las respuestas traen las cabeceras estándar `RateLimit`
+(borrador IETF draft-8) y no las antiguas `X-RateLimit-*`. La IP se toma según `TRUST_PROXY_HOPS` (ver `docs/operaciones.md`).
 
 No existe `POST /auth/register` (RN-01).
 
-### `GET /auth/me` — autenticado
-`200` → `{ "user": { ...User } }` · `401`.
+### `GET /auth/me` — autenticado (`teacher` o `student`)
+`200` → `{ "user": { ...User } }` (los datos se leen de la base, no del token).
+`401` → `"Token no proporcionado"` · `"Token inválido o expirado"` (también si el usuario ya no existe).
 
 ## Temas
 

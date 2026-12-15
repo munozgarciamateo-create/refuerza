@@ -30,6 +30,18 @@ const SECONDS_PER_HOUR = 3600
 const MAX_JWT_EXPIRES_IN_HOURS = 2
 const MAX_JWT_EXPIRES_IN_SECONDS = MAX_JWT_EXPIRES_IN_HOURS * SECONDS_PER_HOUR
 const DEFAULT_JWT_EXPIRES_IN = `${MAX_JWT_EXPIRES_IN_HOURS}h`
+const MS_PER_SECOND = 1000
+
+// Límite de intentos de login (docs/security-plan.md R-07). Solo cuentan los fallos.
+// Por cuenta (IP + login): frena adivinar la contraseña de una cuenta.
+// Por IP, más amplio: frena probar muchas cuentas desde un mismo lugar sin bloquear un aula entera.
+const LOGIN_RATE_WINDOW_MINUTES = 15
+const LOGIN_RATE_WINDOW_MS = LOGIN_RATE_WINDOW_MINUTES * SECONDS_PER_MINUTE * MS_PER_SECOND
+const MAX_FAILED_LOGINS_PER_ACCOUNT = 5
+const MAX_FAILED_LOGINS_PER_IP = 50
+
+// Proxies de confianza delante del servidor (TRUST_PROXY_HOPS). 0 = sin proxy: se usa la IP del socket.
+const DEFAULT_TRUST_PROXY_HOPS = 0
 
 // Tamaño máximo del cuerpo JSON (docs/security-plan.md R-05, RNF-03: peticiones < 5 KB).
 const BYTES_PER_KB = 1024
@@ -48,6 +60,7 @@ const HTTP_STATUS = Object.freeze({
   CONFLICT: 409,
   PAYLOAD_TOO_LARGE: 413,
   UNSUPPORTED_MEDIA_TYPE: 415,
+  TOO_MANY_REQUESTS: 429,
   INTERNAL_SERVER_ERROR: 500,
   SERVICE_UNAVAILABLE: 503,
 })
@@ -97,6 +110,12 @@ module.exports = {
   MAX_JWT_EXPIRES_IN_HOURS,
   MAX_JWT_EXPIRES_IN_SECONDS,
   DEFAULT_JWT_EXPIRES_IN,
+  MS_PER_SECOND,
+  LOGIN_RATE_WINDOW_MINUTES,
+  LOGIN_RATE_WINDOW_MS,
+  MAX_FAILED_LOGINS_PER_ACCOUNT,
+  MAX_FAILED_LOGINS_PER_IP,
+  DEFAULT_TRUST_PROXY_HOPS,
   BYTES_PER_KB,
   MAX_JSON_BODY_KB,
   MAX_JSON_BODY_BYTES,

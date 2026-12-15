@@ -1,9 +1,11 @@
-// Pruebas de los riesgos de docs/security-plan.md (R-01, R-02, R-03, R-05, R-06) y SE-01 a SE-04.
+// Pruebas de los riesgos de docs/security-plan.md (R-01, R-02, R-03, R-05, R-06, R-07, R-10) y SE-01 a SE-04.
 // Solo valores ficticios.
 const express = require('express')
 const request = require('supertest')
 const jwt = require('jsonwebtoken')
 const app = require('../src/app')
+const config = require('../src/config')
+const { nextTestIp } = require('./helpers/ip')
 const { authenticate, authorize } = require('../src/middleware/auth')
 const { notFound, errorHandler } = require('../src/middleware/error')
 const { ConflictError } = require('../src/utils/errors')
@@ -25,6 +27,8 @@ const {
   EXPLANATION_MAX_LENGTH,
   OPTIONS_PER_EXERCISE,
   MIN_LEVEL,
+  MAX_FAILED_LOGINS_PER_ACCOUNT,
+  MAX_FAILED_LOGINS_PER_IP,
 } = require('../src/utils/constants')
 
 const FILLER = 'x'
@@ -214,8 +218,8 @@ describe('SE-04: cabeceras de seguridad de helmet', () => {
 
 // ---------------------------------------------------------------------------
 // SE-01 a SE-03: piezas reales (authenticate, authorize, validadores y errorHandler)
-// montadas en una app de prueba. Las rutas de abajo son SOLO del test: los endpoints
-// reales (login, temas, sesiones, cursos) llegan en el Sprint 1.
+// montadas en una app de prueba, y además los endpoints reales de /api/auth (HU-01a).
+// Temas, sesiones y cursos llegan con sus historias del Sprint 1.
 // ---------------------------------------------------------------------------
 
 const SECRET = process.env.JWT_SECRET
@@ -278,9 +282,8 @@ function expectNoLeak(res) {
   }
 }
 
-// SE-01 hoy: authenticate rechaza tokens malos con 401 y mensaje genérico.
-// Queda para el Sprint 1: login real (POST /api/auth/login) con rate limit (R-07) y
-// repetir estas pruebas con un token emitido por el login, no firmado a mano.
+// SE-01: authenticate rechaza tokens malos con 401 y mensaje genérico. Más abajo se repite
+// con un token emitido por el login real sobre GET /api/auth/me.
 describe('SE-01: autenticación (token vencido o alterado → 401)', () => {
   const testApp = securityApp()
 
@@ -351,9 +354,9 @@ describe('SE-02: RBAC (acción de otro rol → 403)', () => {
   })
 })
 
-// SE-03 hoy: la API real y los validadores nunca responden 500 ni stack ante inyección o XSS.
-// Queda para el Sprint 1: mandar estas cargas a login, temas y sesiones reales (SQL siempre
-// con `?` en models/) y comprobar que Vue las muestra con {{ }} y nunca con v-html (R-11).
+// SE-03: la API real y los validadores nunca responden 500 ni stack ante inyección o XSS.
+// Más abajo, las mismas cargas contra el login real. Queda para el Sprint 1: temas y sesiones
+// reales y comprobar que Vue las muestra con {{ }} y nunca con v-html (R-11).
 describe('SE-03: inyección y XSS (→ 400 o neutralizado, nunca 500)', () => {
   const testApp = securityApp()
 
@@ -435,5 +438,237 @@ describe('SE-03: inyección y XSS (→ 400 o neutralizado, nunca 500)', () => {
 
   it.each(ATTACK_PAYLOADS)('SE-03: "%s" no es un nombre de usuario válido', (carga) => {
     expect(isValidUsername(carga)).toBe(false)
+  })
+})
+
+// ---------------------------------------------------------------------------
+// HU-01a: login real (POST /api/auth/login y GET /api/auth/me). Cada prueba usa su propia
+// IP ficticia en X-Forwarded-For (TRUST_PROXY_HOPS=1 en tests/setup.js), así los contadores
+// del límite de intentos (R-07) no se mezclan entre pruebas.
+// ---------------------------------------------------------------------------
+
+const STUDENT_LOGIN = 'ana.q'
+const TEACHER_LOGIN = 'rosa.vargas@refuerza.test'
+const STUDENT_PASSWORD = process.env.SEED_STUDENT_PASSWORD
+const TEACHER_PASSWORD = process.env.SEED_TEACHER_PASSWORD
+const WRONG_PASSWORD = 'clave-ficticia-incorrecta'
+const INVALID_CREDENTIALS = { error: 'Credenciales inválidas' }
+const TOO_MANY_ATTEMPTS = { error: 'Demasiados intentos. Espera unos minutos.' }
+const RATE_LIMIT_TEST_TIMEOUT_MS = 30000
+
+function loginFrom(ip, body) {
+  return request(app).post('/api/auth/login').set('X-Forwarded-For', ip).send(body)
+}
+
+async function failLogins(ip, login, times) {
+  const statuses = []
+  for (let i = 0; i < times; i += 1) {
+    const res = await loginFrom(ip, { login, password: WRONG_PASSWORD })
+    statuses.push(res.status)
+  }
+  return statuses
+}
+
+function repeated(status, times) {
+  return Array.from({ length: times }, () => status)
+}
+
+describe('R-07: límite de intentos de login', () => {
+  it('R-07: el intento siguiente a MAX_FAILED_LOGINS_PER_ACCOUNT fallos a la misma cuenta → 429', async () => {
+    const ip = nextTestIp()
+    const statuses = await failLogins(ip, STUDENT_LOGIN, MAX_FAILED_LOGINS_PER_ACCOUNT)
+    expect(statuses).toEqual(repeated(401, MAX_FAILED_LOGINS_PER_ACCOUNT))
+
+    const blocked = await loginFrom(ip, { login: STUDENT_LOGIN, password: WRONG_PASSWORD })
+    expect(blocked.status).toBe(429)
+    expect(blocked.body).toEqual(TOO_MANY_ATTEMPTS)
+  })
+
+  it('R-07: con la cuenta bloqueada, incluso la contraseña correcta da 429', async () => {
+    const ip = nextTestIp()
+    await failLogins(ip, STUDENT_LOGIN, MAX_FAILED_LOGINS_PER_ACCOUNT)
+    const res = await loginFrom(ip, { login: STUDENT_LOGIN, password: STUDENT_PASSWORD })
+    expect(res.status).toBe(429)
+    expect(res.body).toEqual(TOO_MANY_ATTEMPTS)
+    expect(res.body.token).toBeUndefined()
+  })
+
+  it('R-07: la misma cuenta en mayúsculas cuenta como la misma (login normalizado)', async () => {
+    const ip = nextTestIp()
+    await failLogins(ip, TEACHER_LOGIN, MAX_FAILED_LOGINS_PER_ACCOUNT)
+    const res = await loginFrom(ip, { login: TEACHER_LOGIN.toUpperCase(), password: WRONG_PASSWORD })
+    expect(res.status).toBe(429)
+  })
+
+  it('R-07: bloquear una cuenta no bloquea a otra cuenta desde la misma IP (aula con una sola IP)', async () => {
+    const ip = nextTestIp()
+    await failLogins(ip, STUDENT_LOGIN, MAX_FAILED_LOGINS_PER_ACCOUNT)
+    const other = await loginFrom(ip, { login: 'luis.m', password: STUDENT_PASSWORD })
+    expect(other.status).toBe(200)
+  })
+
+  it('R-07: la misma cuenta desde otra IP no está bloqueada', async () => {
+    await failLogins(nextTestIp(), STUDENT_LOGIN, MAX_FAILED_LOGINS_PER_ACCOUNT)
+    const res = await loginFrom(nextTestIp(), { login: STUDENT_LOGIN, password: WRONG_PASSWORD })
+    expect(res.status).toBe(401)
+  })
+
+  it(
+    'R-07: muchos fallos a cuentas distintas desde la misma IP → 429 tras MAX_FAILED_LOGINS_PER_IP',
+    async () => {
+      const ip = nextTestIp()
+      const statuses = []
+      for (let i = 0; i < MAX_FAILED_LOGINS_PER_IP; i += 1) {
+        const res = await loginFrom(ip, { login: `cuenta.ficticia.${i}`, password: WRONG_PASSWORD })
+        statuses.push(res.status)
+      }
+      expect(statuses).toEqual(repeated(401, MAX_FAILED_LOGINS_PER_IP))
+
+      const blocked = await loginFrom(ip, { login: 'otra.cuenta.ficticia', password: WRONG_PASSWORD })
+      expect(blocked.status).toBe(429)
+      expect(blocked.body).toEqual(TOO_MANY_ATTEMPTS)
+    },
+    RATE_LIMIT_TEST_TIMEOUT_MS,
+  )
+
+  it('R-07: un login correcto no cuenta como fallo', async () => {
+    const ip = nextTestIp()
+    const successes = []
+    for (let i = 0; i <= MAX_FAILED_LOGINS_PER_ACCOUNT; i += 1) {
+      const res = await loginFrom(ip, { login: STUDENT_LOGIN, password: STUDENT_PASSWORD })
+      successes.push(res.status)
+    }
+    expect(successes).toEqual(repeated(200, MAX_FAILED_LOGINS_PER_ACCOUNT + 1))
+
+    const failures = await failLogins(ip, STUDENT_LOGIN, MAX_FAILED_LOGINS_PER_ACCOUNT)
+    expect(failures).toEqual(repeated(401, MAX_FAILED_LOGINS_PER_ACCOUNT))
+  })
+
+  it('R-07: el 429 trae cabeceras RateLimit estándar y no muestra stack', async () => {
+    const ip = nextTestIp()
+    await failLogins(ip, STUDENT_LOGIN, MAX_FAILED_LOGINS_PER_ACCOUNT)
+    const res = await loginFrom(ip, { login: STUDENT_LOGIN, password: WRONG_PASSWORD })
+    expect(res.status).toBe(429)
+    expect(res.headers.ratelimit).toBeDefined()
+    expect(res.text).not.toContain('at ')
+  })
+})
+
+describe('R-07: sin proxy (TRUST_PROXY_HOPS = 0) no se puede falsificar la IP', () => {
+  const NO_PROXY_HOPS = 0
+
+  beforeEach(() => {
+    app.set('trust proxy', NO_PROXY_HOPS)
+  })
+
+  afterEach(() => {
+    app.set('trust proxy', config.trustProxyHops)
+  })
+
+  it('R-07: cambiar X-Forwarded-For en cada intento NO salta el límite', async () => {
+    const login = 'sin.proxy.ficticio'
+    const statuses = []
+    for (let i = 0; i < MAX_FAILED_LOGINS_PER_ACCOUNT; i += 1) {
+      const res = await loginFrom(nextTestIp(), { login, password: WRONG_PASSWORD })
+      statuses.push(res.status)
+    }
+    expect(statuses).toEqual(repeated(401, MAX_FAILED_LOGINS_PER_ACCOUNT))
+
+    const blocked = await loginFrom(nextTestIp(), { login, password: WRONG_PASSWORD })
+    expect(blocked.status).toBe(429)
+    expect(blocked.body).toEqual(TOO_MANY_ATTEMPTS)
+  })
+})
+
+async function realToken(login = STUDENT_LOGIN, password = STUDENT_PASSWORD) {
+  const res = await loginFrom(nextTestIp(), { login, password })
+  expect(res.status).toBe(200)
+  return res.body.token
+}
+
+function getMe(token) {
+  return request(app).get('/api/auth/me').set('Authorization', bearer(token))
+}
+
+describe('SE-01 (real): token del login vencido o alterado en GET /api/auth/me → 401', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('SE-01: el token recién emitido funciona', async () => {
+    const res = await getMe(await realToken())
+    expect(res.status).toBe(200)
+  })
+
+  it('SE-01: payload alterado (estudiante → teacher) con la firma original → 401', async () => {
+    const [header, payload, signature] = (await realToken()).split('.')
+    const claims = JSON.parse(Buffer.from(payload, 'base64url').toString())
+    const forged = `${header}.${base64url({ ...claims, role: ROLES.TEACHER })}.${signature}`
+    const res = await getMe(forged)
+    expect(res.status).toBe(401)
+    expect(res.body).toEqual(INVALID_TOKEN)
+    expectNoLeak(res)
+  })
+
+  it('SE-01: el token del login vencido (pasado jwtExpiresIn) → 401', async () => {
+    const token = await realToken()
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(Date.now() + (config.jwtExpiresIn + 1) * MS_PER_SECOND)
+    const res = await getMe(token)
+    expect(res.status).toBe(401)
+    expect(res.body).toEqual(INVALID_TOKEN)
+    expectNoLeak(res)
+  })
+})
+
+describe('SE-03 (real): inyección y XSS en POST /api/auth/login → 401 o 400, nunca 500', () => {
+  it.each([
+    ['login', (carga) => ({ login: carga, password: WRONG_PASSWORD })],
+    ['password', (carga) => ({ login: STUDENT_LOGIN, password: carga })],
+    ['login y password', (carga) => ({ login: carga, password: carga })],
+  ])('SE-03: cargas de ataque en %s', async (_campo, buildBody) => {
+    for (const carga of ATTACK_PAYLOADS) {
+      const res = await loginFrom(nextTestIp(), buildBody(carga))
+      expect([400, 401]).toContain(res.status)
+      expect(res.body).toEqual(INVALID_CREDENTIALS)
+      expect(res.text).not.toContain(carga)
+      expect(res.text).not.toContain('at ')
+    }
+  })
+
+  it('SE-03: inyección de operador ({ "$ne": null }) → 400, nunca 500', async () => {
+    const res = await loginFrom(nextTestIp(), { login: { $ne: null }, password: { $ne: null } })
+    expect(res.status).toBe(400)
+    expect(res.body.error).toBe('Datos inválidos')
+  })
+})
+
+describe('R-10: la API nunca devuelve passwordHash', () => {
+  const FORBIDDEN_FIELDS = ['passwordHash', 'password_hash', 'password']
+  const BCRYPT_PREFIX = '$2'
+
+  function expectNoSecrets(res) {
+    for (const field of FORBIDDEN_FIELDS) {
+      expect(res.text).not.toContain(`"${field}"`)
+    }
+    expect(res.text).not.toContain(BCRYPT_PREFIX)
+  }
+
+  it.each([
+    ['docente', TEACHER_LOGIN, TEACHER_PASSWORD],
+    ['estudiante', STUDENT_LOGIN, STUDENT_PASSWORD],
+  ])('R-10: login y /me de un %s no traen el hash', async (_rol, login, password) => {
+    const res = await loginFrom(nextTestIp(), { login, password })
+    expect(res.status).toBe(200)
+    expectNoSecrets(res)
+
+    const me = await getMe(res.body.token)
+    expect(me.status).toBe(200)
+    expectNoSecrets(me)
+  })
+
+  it('R-10: el token lleva solo { sub, role } (sin nombre, curso ni hash)', async () => {
+    const payload = jwt.decode(await realToken())
+    expect(Object.keys(payload).sort()).toEqual(['exp', 'iat', 'role', 'sub'])
   })
 })

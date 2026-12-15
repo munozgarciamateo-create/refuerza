@@ -110,7 +110,7 @@ sube hasta `error.js`, que responde siempre con el mismo formato y sin mostrar d
 
 | Control | Qué protege | Dónde |
 |---|---|---|
-| Revisión del token JWT: algoritmo fijo (HS256), contenido validado (`sub`, `role`), expira en 2 h. Ya está listo y probado; empieza a proteger rutas en el Sprint 1 | Evita tokens falsos o manipulados | `backend/src/middleware/auth.js`, `render.yaml` |
+| Revisión del token JWT: algoritmo fijo (HS256), contenido validado (`sub`, `role`), expira en 2 h. Protege `GET /api/auth/me` y cada ruta nueva del Sprint 1 | Evita tokens falsos o manipulados | `backend/src/middleware/auth.js`, `render.yaml` |
 | Autorización por rol (`authorize`), también lista y probada | Un estudiante no entra a rutas de docente | `backend/src/middleware/auth.js` |
 | Errores con formato único, sin stack ni SQL; los logs no guardan cuerpo, token ni query | No filtra detalles internos ni datos de estudiantes | `backend/src/middleware/error.js` |
 | Cabeceras de seguridad (`helmet`) | Ataques comunes del navegador | `backend/src/app.js` |
@@ -122,18 +122,19 @@ sube hasta `error.js`, que responde siempre con el mismo formato y sin mostrar d
 | CI con `npm audit` (nivel alto), Semgrep (OWASP), acciones fijadas por SHA y permisos mínimos | Dependencias vulnerables y código inseguro | `.github/workflows/ci.yml` |
 | Despliegue solo si el CI pasa en `main`; el secreto vive en el environment `production` | Nada sin revisar llega a producción | `.github/workflows/ci.yml` |
 | Imagen Docker sin secretos, usuario sin privilegios (`node`) y chequeo de salud | Limita el daño si alguien entra al contenedor | `Dockerfile` |
+| Login que compara la contraseña con bcrypt (también contra un hash ficticio si el usuario no existe) y responde siempre "Credenciales inválidas" | No revela si el usuario existe | `backend/src/services/auth.service.js` |
+| Límite de intentos de login (429): 5 fallos por cuenta e IP y 50 por IP cada 15 min; los aciertos no cuentan. La IP real sale de `TRUST_PROXY_HOPS` | Adivinar contraseñas a la fuerza (R-07) | `backend/src/middleware/rateLimit.js`, `backend/src/config.js`, `render.yaml` |
+| Usuarios devueltos con lista blanca de campos (nunca `passwordHash`); el token lleva solo `{ sub, role }` | Fuga de datos de menores (R-10) | `backend/src/models/user.model.js` |
 
 ### Planeados
 
 | Control | Qué protege | Cuándo |
 |---|---|---|
-| Login que compara la contraseña con bcrypt y responde siempre "Credenciales inválidas" | No revela si el usuario existe | Sprint 1 (HU-01, borrador) |
 | Conectar `authenticate` y `authorize` a cada ruta nueva | Nadie entra sin token ni con el rol equivocado | Sprint 1 |
 | Anti-IDOR: verificar que la sesión o el curso sea del usuario | Nadie ve datos de otro estudiante o curso (RN-09) | Sprint 1 |
-| Ocultar `correctOption` y `explanation` antes de responder; nunca devolver `passwordHash` | Evita trampas y fugas de datos (RN-05, RN-10) | Sprint 1 |
+| Ocultar `correctOption` y `explanation` antes de responder; mostrar solo `displayName` en el progreso del curso | Evita trampas y fugas de datos (RN-05, RN-10) | Sprint 1 |
 | Validar las entradas de cada endpoint (los validadores de `utils/validators.js` ya existen) | Datos mal formados o fuera de rango | Sprint 1 |
-| Límite de intentos de login (429) | Adivinar contraseñas a la fuerza | Parte 2 |
-| Cifrado AES-256-GCM de las observaciones del docente | Notas privadas sobre menores | Parte 2 / Sprint 3 (RN-10, HU-08, borrador) |
+| Cifrado AES-256-GCM de las observaciones del docente | Notas privadas sobre menores | Parte 2 / Sprint 3 (RN-10, HU-08) |
 
 **Para la defensa:** La tabla separa con honestidad lo que ya funciona de lo que viene. La base
 (revisión de tokens, errores seguros, secretos fuera del código y un CI que bloquea cambios

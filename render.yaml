@@ -18,6 +18,10 @@ services:
         value: "true"
       - key: JWT_EXPIRES_IN
         value: 2h
+      # Render tiene un proxy delante: 1 salto, para que el límite de intentos de login (R-07)
+      # cuente la IP real de cada visitante y no la del proxy.
+      - key: TRUST_PROXY_HOPS
+        value: "1"
       # Mismo dominio que la API; ajustar si Render asigna otra URL al servicio.
       - key: FRONTEND_URL
         value: https://refuerza.onrender.com

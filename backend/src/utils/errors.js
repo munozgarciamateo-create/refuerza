@@ -44,6 +44,13 @@ class ConflictError extends AppError {
   }
 }
 
+// R-07: límite de intentos de login superado.
+class TooManyRequestsError extends AppError {
+  constructor(message = 'Demasiados intentos. Espera unos minutos.') {
+    super(message, HTTP_STATUS.TOO_MANY_REQUESTS)
+  }
+}
+
 module.exports = {
   AppError,
   ValidationError,
@@ -51,4 +58,5 @@ module.exports = {
   NotFoundError,
   ForbiddenError,
   ConflictError,
+  TooManyRequestsError,
 }

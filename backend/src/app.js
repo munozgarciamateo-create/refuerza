@@ -5,9 +5,13 @@ const config = require('./config')
 const { MAX_JSON_BODY_BYTES } = require('./utils/constants')
 const { notFound, errorHandler } = require('./middleware/error')
 const healthRoutes = require('./routes/health.routes')
+const authRoutes = require('./routes/auth.routes')
 const { mountFrontend } = require('./routes/frontend.routes')
 
 const app = express()
+
+// R-07: cuántos proxies hay delante (Render: 1, local: 0). Decide qué IP ve el límite de intentos.
+app.set('trust proxy', config.trustProxyHops)
 
 app.use(helmet())
 // Autenticación por Bearer (sin cookies): no hace falta `credentials`.
@@ -16,7 +20,8 @@ app.use(cors({ origin: config.frontendUrl }))
 app.use(express.json({ limit: MAX_JSON_BODY_BYTES }))
 
 app.use('/api/health', healthRoutes)
-// Sprint 1: aquí se montan /api/auth, /api/topics, /api/practice-sessions y /api/courses.
+app.use('/api/auth', authRoutes)
+// Sprint 1: aquí se montan /api/topics, /api/practice-sessions y /api/courses.
 
 // Producción: el frontend construido se sirve desde el mismo dominio (siempre después de /api).
 mountFrontend(app, config.frontendDist)

@@ -40,6 +40,14 @@ El workflow `.github/workflows/docker.yml` publica una imagen en GHCR:
    ```
 4. Abre http://localhost:3001.
 
+> **`TRUST_PROXY_HOPS` (límite de intentos de login, R-07).** Dice cuántos proxies hay delante del
+> servidor, para saber la IP real de cada visitante. Vacío o `0` en local y en Docker Compose (se abre
+> directo en el puerto 3001); `1` en Render, ya puesto en `render.yaml`, porque Render tiene un proxy
+> delante. Si en Render quedara en `0`, todas las visitas parecerían venir de la misma IP (la del proxy)
+> y el límite por IP bloquearía a todos a la vez. Si se pone **más** alto que los proxies reales, cualquiera
+> podría inventar su IP con la cabecera `X-Forwarded-For` y saltarse el límite. Un valor que no sea un
+> entero ≥ 0 impide arrancar.
+
 Para apagar: `docker compose down`. Los datos siguen en el volumen `refuerza-data`.
 `docker compose down -v` **borra** el volumen y con él la base de datos.
 
