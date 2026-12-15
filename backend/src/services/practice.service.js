@@ -1,6 +1,7 @@
 // HU-02: práctica con retroalimentación inmediata (RN-04, RN-05, RN-06, RN-08, RN-09).
-// La adaptación de nivel (RN-07) es HU-04: aquí el nivel de la sesión no cambia.
+// HU-04: el nivel se adapta después de cada respuesta (RN-07, difficulty.service.js).
 const authService = require('./auth.service')
+const { adaptDifficulty } = require('./difficulty.service')
 const topicModel = require('../models/topic.model')
 const exerciseModel = require('../models/exercise.model')
 const attemptModel = require('../models/attempt.model')
@@ -135,6 +136,12 @@ function saveAttempt(attempt) {
   }
 }
 
+// RN-07: cuenta toda respuesta, también la de una pregunta de otro nivel (RN-05) y la última.
+function recordAdaptedAnswer(session, isCorrect) {
+  const state = { level: session.currentLevel, ...sessionModel.findStreaks(session.id) }
+  sessionModel.recordAnswer(session.id, isCorrect, adaptDifficulty(state, isCorrect))
+}
+
 // RN-08: termina al llegar a su total o si ya no quedan ejercicios (p. ej. se archivaron).
 function finishIfDone(session) {
   const llegoAlTotal = session.answeredCount >= session.total
@@ -159,7 +166,7 @@ function answerQuestion(studentId, rawSessionId, input) {
       isCorrect: chosenOption === correctOption,
       levelAtAttempt: session.currentLevel,
     })
-    sessionModel.recordAnswer(session.id, isCorrect)
+    recordAdaptedAnswer(session, isCorrect)
     finishIfDone(sessionModel.findSessionById(session.id))
 
     return {

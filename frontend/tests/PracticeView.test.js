@@ -95,10 +95,20 @@ describe('PracticeView: pregunta (pantalla 3)', () => {
   })
 
   it('usa el total real de la sesión, aunque sea menor a 6', async () => {
+    server.session = buildSession({ currentLevel: 3 })
     server.question = buildQuestion({ number: 5, total: 5, level: 3 })
     const { wrapper } = await mountPractice()
 
     expect(wrapper.text()).toContain('Pregunta 5 de 5 · Nivel Avanzado')
+  })
+
+  it('muestra el nivel del estudiante aunque la pregunta sea de otro nivel (RN-05)', async () => {
+    server.session = buildSession({ currentLevel: 3 })
+    server.question = buildQuestion({ level: 1 })
+    const { wrapper } = await mountPractice()
+
+    expect(wrapper.text()).toContain('Nivel Avanzado')
+    expect(wrapper.text()).not.toContain('Nivel Básico')
   })
 
   it('no se puede responder sin elegir una opción', async () => {
@@ -196,6 +206,55 @@ describe('PracticeView: resultado (pantalla 4)', () => {
     expect(wrapper.find('h1').text()).toBe('¿Cuánto es 1/3 + 1/3?')
     expect(wrapper.find('[aria-pressed="true"]').exists()).toBe(false)
     expect(wrapper.text()).not.toContain('Por qué:')
+  })
+})
+
+describe('PracticeView: cambio de nivel (HU-04, RN-07)', () => {
+  const UP = '¡Subiste al nivel Avanzado!'
+  const DOWN = 'Ahora practicarás en el nivel Básico para afianzar.'
+
+  it('al subir lo avisa y la pregunta siguiente muestra el nivel nuevo', async () => {
+    answerWith({ isCorrect: true, session: buildSession({ currentLevel: 3 }) })
+    const { wrapper } = await mountPractice()
+    await answer(wrapper, 'B) 3/4')
+
+    expect(wrapper.text()).toContain(UP)
+
+    server.question = buildQuestion({ exerciseId: 18, number: 3, level: 3 })
+    await click(wrapper, 'Siguiente pregunta')
+
+    expect(wrapper.text()).toContain('Pregunta 3 de 6 · Nivel Avanzado')
+    expect(wrapper.text()).not.toContain(UP)
+  })
+
+  it('al bajar lo avisa con un mensaje amable', async () => {
+    answerWith({ isCorrect: false, session: buildSession({ currentLevel: 1 }) })
+    const { wrapper } = await mountPractice()
+    await answer(wrapper, 'A) 2/6')
+
+    expect(wrapper.text()).toContain(DOWN)
+  })
+
+  it('si el nivel no cambia, no hay aviso', async () => {
+    answerWith({ isCorrect: true })
+    const { wrapper } = await mountPractice()
+    await answer(wrapper, 'B) 3/4')
+
+    expect(wrapper.text()).toContain('✓ ¡Correcto!')
+    expect(wrapper.text()).not.toContain('nivel')
+  })
+
+  it('también avisa si cambia con la última respuesta', async () => {
+    answerWith({
+      isCorrect: true,
+      session: { ...COMPLETED, currentLevel: 3, finalLevel: 3 },
+    })
+    const { wrapper } = await mountPractice()
+    await answer(wrapper, 'B) 3/4')
+
+    expect(wrapper.text()).toContain(UP)
+    await click(wrapper, 'Ver resumen')
+    expect(wrapper.text()).toContain('Nivel alcanzado: Avanzado')
   })
 })
 

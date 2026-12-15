@@ -5,6 +5,7 @@ import { optionLabel } from '../utils/practice.js'
 const props = defineProps({
   question: { type: Object, required: true },
   result: { type: Object, required: true },
+  levelMessage: { type: String, default: '' },
   esUltima: { type: Boolean, default: false },
 })
 const emit = defineEmits(['next'])
@@ -45,6 +46,13 @@ onMounted(() => heading.value.focus())
       class="nota"
     >
       Ahora intenta uno parecido para comprobar que entendiste.
+    </p>
+
+    <p
+      v-if="levelMessage"
+      class="nota destacado"
+    >
+      {{ levelMessage }}
     </p>
 
     <button
