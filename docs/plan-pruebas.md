@@ -102,7 +102,7 @@ La primera vez lo haremos con la dificultad que se adapta al estudiante.
 ### 4.6 Prueba de la app completa (propuesta)
 
 Más adelante podríamos agregar una prueba que simule a una persona usando toda la app en el navegador:
-el estudiante practica 10 preguntas y después el profesor ve su resultado.
+el estudiante practica 6 preguntas y después el profesor ve su resultado.
 
 ### 4.7 Pruebas que hacemos nosotros a mano
 
@@ -193,7 +193,7 @@ y **Falta** quiere decir que la vamos a hacer más adelante.
 | 33 | Que diga si acertó o no | Muestra "correcto" o "incorrecto", la respuesta correcta y la explicación | Falta |
 | 34 | Que no se pueda responder dos veces | La segunda respuesta se rechaza | Falta |
 | 35 | Que nadie use la práctica de otro | La app no deja pasar | Falta |
-| 36 | Que la práctica termine sola | Al responder 10 preguntas se cierra y muestra el resultado | Falta |
+| 36 | Que la práctica termine sola | Al responder 6 preguntas se cierra y muestra el resultado | Falta |
 | 37 | Que el profesor no pueda practicar | La app no deja pasar | Falta |
 
 ### 6.7 Panel del profesor

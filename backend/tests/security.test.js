@@ -22,6 +22,7 @@ const {
   JWT_ALGORITHM,
   EXERCISE_TEXT_MIN_LENGTH,
   EXERCISE_TEXT_MAX_LENGTH,
+  EXPLANATION_MAX_LENGTH,
   OPTIONS_PER_EXERCISE,
   MIN_LEVEL,
 } = require('../src/utils/constants')
@@ -407,7 +408,6 @@ describe('SE-03: inyección y XSS (→ 400 o neutralizado, nunca 500)', () => {
     ['vacío', ''],
     ['solo espacios', '   '],
     ['uno menos que el mínimo', textOfLength(EXERCISE_TEXT_MIN_LENGTH - 1)],
-    ['uno más que el máximo', textOfLength(EXERCISE_TEXT_MAX_LENGTH + 1)],
   ])('SE-03: el validador rechaza enunciado y explicación con texto %s', (_caso, texto) => {
     const fields = validateExercise(validExercise({ statement: texto, explanation: texto })).map(
       (detail) => detail.field,
@@ -415,9 +415,22 @@ describe('SE-03: inyección y XSS (→ 400 o neutralizado, nunca 500)', () => {
     expect(fields).toEqual(['statement', 'explanation'])
   })
 
+  it('SE-03: el validador rechaza enunciado y explicación con uno más que su máximo', () => {
+    const fields = validateExercise(
+      validExercise({
+        statement: textOfLength(EXERCISE_TEXT_MAX_LENGTH + 1),
+        explanation: textOfLength(EXPLANATION_MAX_LENGTH + 1),
+      }),
+    ).map((detail) => detail.field)
+    expect(fields).toEqual(['statement', 'explanation'])
+  })
+
   it('SE-03: el validador acepta textos justo en el máximo', () => {
-    const texto = textOfLength(EXERCISE_TEXT_MAX_LENGTH)
-    expect(validateExercise(validExercise({ statement: texto, explanation: texto }))).toEqual([])
+    const input = validExercise({
+      statement: textOfLength(EXERCISE_TEXT_MAX_LENGTH),
+      explanation: textOfLength(EXPLANATION_MAX_LENGTH),
+    })
+    expect(validateExercise(input)).toEqual([])
   })
 
   it.each(ATTACK_PAYLOADS)('SE-03: "%s" no es un nombre de usuario válido', (carga) => {

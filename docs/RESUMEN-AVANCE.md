@@ -21,7 +21,7 @@ Proyecto Integrador, el equipo lo cambió a la línea 2 (práctica personalizada
 
 ## 1. Qué es Refuerza
 
-- El **estudiante** elige un tema (ej. Fracciones), responde 10 preguntas de opción múltiple y
+- El **estudiante** elige un tema (ej. Fracciones), responde 6 preguntas de opción múltiple y
   **ve al instante** si acertó, cuál era la correcta y la explicación. La dificultad (niveles 1–3)
   se adapta a su desempeño.
 - El **docente** ve por curso y por tema qué estudiantes **necesitan refuerzo** (menos del 60 %

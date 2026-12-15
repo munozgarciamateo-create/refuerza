@@ -62,7 +62,7 @@ const FRACTIONS_EXERCISES = [
     options: ['1/3', '1/5', '1/4', '1/2'],
     correctOption: 3,
     explanation:
-      'Con el mismo numerador, es mayor la fracción de menor denominador: si el entero se divide en menos partes, cada parte es más grande. La mayor es 1/2.',
+      'Con igual numerador, es mayor la de menor denominador: el entero se parte en menos partes, cada una más grande. Es 1/2.',
   },
   // Nivel intermedio
   {
@@ -79,7 +79,7 @@ const FRACTIONS_EXERCISES = [
     options: ['6/9', '2/3', '4/6', '3/2'],
     correctOption: 1,
     explanation:
-      'El máximo común divisor de 12 y 18 es 6: 12 ÷ 6 = 2 y 18 ÷ 6 = 3. La mínima expresión es 2/3 (6/9 y 4/6 aún se pueden simplificar).',
+      'El máximo común divisor de 12 y 18 es 6: 12 ÷ 6 = 2 y 18 ÷ 6 = 3. Queda 2/3, su mínima expresión (6/9 y 4/6 no lo son).',
   },
   {
     level: INTERMEDIATE,

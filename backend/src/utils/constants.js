@@ -3,7 +3,7 @@
 const MIN_LEVEL = 1
 const MAX_LEVEL = 3
 const OPTIONS_PER_EXERCISE = 4
-const PRACTICE_SESSION_SIZE = 10
+const PRACTICE_SESSION_SIZE = 6
 const MIN_PUBLISHED_TO_PRACTICE = 5
 const STREAK_TO_LEVEL_UP = 3
 const STREAK_TO_LEVEL_DOWN = 2
@@ -14,6 +14,8 @@ const DISPLAY_NAME_MIN_LENGTH = 2
 const DISPLAY_NAME_MAX_LENGTH = 40
 const EXERCISE_TEXT_MIN_LENGTH = 10
 const EXERCISE_TEXT_MAX_LENGTH = 500
+// Explicación: ~3 líneas cortas en un celular (~40 caracteres por línea a 16 px).
+const EXPLANATION_MAX_LENGTH = 120
 const USERNAME_MIN_LENGTH = 4
 const USERNAME_MAX_LENGTH = 20
 const USERNAME_PATTERN = new RegExp(`^[a-z0-9._]{${USERNAME_MIN_LENGTH},${USERNAME_MAX_LENGTH}}$`)
@@ -59,6 +61,12 @@ const EXERCISE_STATUS = Object.freeze({
   PUBLISHED: 'published',
   ARCHIVED: 'archived',
 })
+// Nivel con palabras para mostrar al estudiante (no "nivel 2").
+const LEVEL_LABELS = Object.freeze({
+  [MIN_LEVEL]: 'Básico',
+  [MIN_LEVEL + 1]: 'Intermedio',
+  [MAX_LEVEL]: 'Avanzado',
+})
 const SESSION_STATUS = Object.freeze({ IN_PROGRESS: 'in_progress', COMPLETED: 'completed' })
 
 module.exports = {
@@ -76,6 +84,7 @@ module.exports = {
   DISPLAY_NAME_MAX_LENGTH,
   EXERCISE_TEXT_MIN_LENGTH,
   EXERCISE_TEXT_MAX_LENGTH,
+  EXPLANATION_MAX_LENGTH,
   USERNAME_MIN_LENGTH,
   USERNAME_MAX_LENGTH,
   USERNAME_PATTERN,
@@ -98,5 +107,6 @@ module.exports = {
   SUBJECTS,
   ROLES,
   EXERCISE_STATUS,
+  LEVEL_LABELS,
   SESSION_STATUS,
 }

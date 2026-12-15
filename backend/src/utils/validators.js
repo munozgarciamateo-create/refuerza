@@ -8,6 +8,7 @@ const {
   REINFORCEMENT_THRESHOLD_PERCENT,
   EXERCISE_TEXT_MIN_LENGTH,
   EXERCISE_TEXT_MAX_LENGTH,
+  EXPLANATION_MAX_LENGTH,
   USERNAME_PATTERN,
   PERCENT_SCALE,
 } = require('./constants')
@@ -15,7 +16,9 @@ const { ValidationError } = require('./errors')
 
 const LAST_OPTION_INDEX = OPTIONS_PER_EXERCISE - 1
 const OPTION_RANGE_MESSAGE = `Debe estar entre 0 y ${LAST_OPTION_INDEX}`
-const TEXT_LENGTH_MESSAGE = `Debe tener entre ${EXERCISE_TEXT_MIN_LENGTH} y ${EXERCISE_TEXT_MAX_LENGTH} caracteres`
+const lengthMessage = (min, max) => `Debe tener entre ${min} y ${max} caracteres`
+const STATEMENT_LENGTH_MESSAGE = lengthMessage(EXERCISE_TEXT_MIN_LENGTH, EXERCISE_TEXT_MAX_LENGTH)
+const EXPLANATION_LENGTH_MESSAGE = lengthMessage(EXERCISE_TEXT_MIN_LENGTH, EXPLANATION_MAX_LENGTH)
 
 function isNonEmptyString(value) {
   return typeof value === 'string' && value.trim().length > 0
@@ -39,8 +42,12 @@ function isValidLevel(value) {
   return Number.isInteger(value) && value >= MIN_LEVEL && value <= MAX_LEVEL
 }
 
-function isValidExerciseText(value) {
+function isValidStatement(value) {
   return hasLengthBetween(value, EXERCISE_TEXT_MIN_LENGTH, EXERCISE_TEXT_MAX_LENGTH)
+}
+
+function isValidExplanation(value) {
+  return hasLengthBetween(value, EXERCISE_TEXT_MIN_LENGTH, EXPLANATION_MAX_LENGTH)
 }
 
 // Devuelve el mensaje del primer problema de las opciones, o null si son válidas.
@@ -61,8 +68,8 @@ function validateExercise(input = {}) {
 
   if (!isPositiveInteger(input.topicId)) addDetail('topicId', 'Debe ser un identificador válido')
   if (!isValidLevel(input.level)) addDetail('level', `Debe estar entre ${MIN_LEVEL} y ${MAX_LEVEL}`)
-  if (!isValidExerciseText(input.statement)) addDetail('statement', TEXT_LENGTH_MESSAGE)
-  if (!isValidExerciseText(input.explanation)) addDetail('explanation', TEXT_LENGTH_MESSAGE)
+  if (!isValidStatement(input.statement)) addDetail('statement', STATEMENT_LENGTH_MESSAGE)
+  if (!isValidExplanation(input.explanation)) addDetail('explanation', EXPLANATION_LENGTH_MESSAGE)
 
   const optionsProblem = findOptionsProblem(input.options)
   if (optionsProblem) addDetail('options', optionsProblem)
