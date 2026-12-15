@@ -12,13 +12,23 @@ const {
   ROLES,
   EXERCISE_STATUS,
   SESSION_STATUS,
+  ENCRYPTION_IV_BYTES,
+  ENCRYPTION_TAG_BYTES,
 } = require('../src/utils/constants')
 
 const SEED_PASSWORDS = {
   teacher: process.env.SEED_TEACHER_PASSWORD,
   student: process.env.SEED_STUDENT_PASSWORD,
 }
-const TABLES = ['users', 'courses', 'topics', 'exercises', 'practice_sessions', 'attempts']
+const TABLES = [
+  'users',
+  'courses',
+  'topics',
+  'exercises',
+  'practice_sessions',
+  'attempts',
+  'student_observations',
+]
 const SEEDED_TOPICS = ['Fracciones', 'Ecuaciones lineales']
 const EXERCISES_PER_LEVEL = 5
 
@@ -65,7 +75,7 @@ describe('db: conexión y migraciones', () => {
 
   afterEach(() => db.close())
 
-  it('crea las 6 tablas y el índice de una sesión in_progress por tema', () => {
+  it('crea las 7 tablas y el índice de una sesión in_progress por tema', () => {
     const names = db
       .prepare("SELECT name FROM sqlite_master WHERE type IN ('table', 'index')")
       .all()
@@ -282,5 +292,44 @@ describe('db: restricciones', () => {
       () => insertAttempt(db, missingSessionId, exerciseId),
       'SQLITE_CONSTRAINT_FOREIGNKEY',
     )
+  })
+
+  describe('observaciones cifradas (HU-08)', () => {
+    const insertObservation = (overrides = {}) => {
+      const row = {
+        studentId,
+        ciphertext: Buffer.from('x'),
+        iv: Buffer.alloc(ENCRYPTION_IV_BYTES),
+        authTag: Buffer.alloc(ENCRYPTION_TAG_BYTES),
+        ...overrides,
+      }
+      const teacherId = idOf(db, 'SELECT id FROM users WHERE role = ? LIMIT 1', ROLES.TEACHER)
+      return db
+        .prepare(
+          `INSERT INTO student_observations (student_id, teacher_id, ciphertext, iv, auth_tag)
+           VALUES (?, ?, ?, ?, ?)`,
+        )
+        .run(row.studentId, teacherId, row.ciphertext, row.iv, row.authTag)
+    }
+
+    it('acepta un registro cifrado completo', () => {
+      expect(() => insertObservation()).not.toThrow()
+    })
+
+    it.each([
+      ['texto en vez de bytes', { ciphertext: 'texto plano' }],
+      ['contenido vacío', { ciphertext: Buffer.alloc(0) }],
+      ['IV de otro largo', { iv: Buffer.alloc(ENCRYPTION_IV_BYTES - 1) }],
+      ['etiqueta recortada', { authTag: Buffer.alloc(ENCRYPTION_TAG_BYTES - 1) }],
+    ])('CHECK rechaza %s', (_caso, overrides) => {
+      expectSqliteError(() => insertObservation(overrides), 'SQLITE_CONSTRAINT_CHECK')
+    })
+
+    it('FOREIGN KEY rechaza un estudiante inexistente', () => {
+      expectSqliteError(
+        () => insertObservation({ studentId: 999999 }),
+        'SQLITE_CONSTRAINT_FOREIGNKEY',
+      )
+    })
   })
 })

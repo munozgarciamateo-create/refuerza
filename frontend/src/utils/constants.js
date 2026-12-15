@@ -60,6 +60,9 @@ export const PROGRESS_STATUS = Object.freeze({
 export const DISPLAY_LOCALE = 'es-BO'
 export const DISPLAY_TIME_ZONE = 'America/La_Paz'
 
+// Igual que en el backend (docs/dominio.md §4); el servidor lo vuelve a comprobar.
+export const OBSERVATION_MAX_LENGTH = 500
+
 export const MESSAGES = Object.freeze({
   INCOMPLETE_DATA: 'Escribe tu usuario y tu contraseña.',
   NO_CONNECTION: 'No pudimos conectarnos. Revisa tu internet e intenta de nuevo.',
@@ -68,5 +71,7 @@ export const MESSAGES = Object.freeze({
   PRACTICE_NOT_FOUND: 'No encontramos esta práctica.',
   PANEL_FORBIDDEN: 'No tienes permiso para ver esta información.',
   PANEL_NOT_FOUND: 'No encontramos esta información.',
+  EMPTY_OBSERVATION: 'Escribe la observación antes de guardar.',
+  OBSERVATION_SAVED: 'Observación guardada.',
   TOPIC_WITHOUT_EXERCISES: 'Este tema todavía no tiene ejercicios suficientes.',
 })

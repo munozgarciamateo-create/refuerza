@@ -104,6 +104,17 @@ No se guardan: fecha de nacimiento, CI, dirección, teléfono, correo ni foto de
 | level_at_attempt | entero | |
 | answered_at | fecha-hora | automático |
 
+### Observación (`student_observations`)
+| Campo | Tipo | Reglas |
+|---|---|---|
+| id | entero | PK |
+| student_id | entero | FK a `users` (rol `student`) |
+| teacher_id | entero | FK a `users` (rol `teacher`): quien la escribió y el único que la lee |
+| ciphertext | bytes | texto cifrado con AES-256-GCM; en claro, 1–`OBSERVATION_MAX_LENGTH` caracteres |
+| iv | bytes | 12 bytes aleatorios, distintos en cada registro |
+| auth_tag | bytes | 16 bytes; detecta cualquier cambio en el registro |
+| created_at | fecha-hora | automático |
+
 ## 4. Constantes de negocio
 
 Deben existir con nombre en `backend/src/utils/constants.js`. **Prohibido escribir estos
@@ -124,6 +135,9 @@ números sueltos en la lógica.**
 | `MIN_JWT_SECRET_LENGTH` | `32` | Largo mínimo de `JWT_SECRET`; si es menor, el servidor no arranca |
 | `MAX_JWT_EXPIRES_IN_SECONDS` | `7200` (2 h) | Duración máxima del token (RNF-01); `JWT_EXPIRES_IN` mayor impide arrancar |
 | `MAX_JSON_BODY_BYTES` | `5120` (5 KB) | Tamaño máximo del cuerpo JSON (RNF-03, R-05); si se supera responde 413 |
+| `OBSERVATION_MIN_LENGTH` / `OBSERVATION_MAX_LENGTH` | `1` / `500` | Largo de una observación privada (HU-08) |
+| `ENCRYPTION_KEY_BYTES` | `32` | Largo exacto de `OBSERVATIONS_ENCRYPTION_KEY` (AES-256); si no cumple, el servidor no arranca |
+| `ENCRYPTION_IV_BYTES` / `ENCRYPTION_TAG_BYTES` | `12` / `16` | IV y etiqueta de AES-256-GCM |
 | `CONFLICT_EXTRA_ALLOWED_FIELDS` | `sessionId` | Únicos campos extra que puede mostrar una respuesta 409 (R-06) |
 | `SUBJECTS` | `math`, `reading`, `science` | Materias |
 
@@ -142,7 +156,7 @@ números sueltos en la lógica.**
 | RN-07 | **Adaptación de dificultad:** `STREAK_TO_LEVEL_UP` aciertos seguidos → sube un nivel (máx. `MAX_LEVEL`); `STREAK_TO_LEVEL_DOWN` errores seguidos → baja un nivel (mín. `MIN_LEVEL`). Al cambiar de nivel, las dos rachas vuelven a 0. Un acierto corta la racha de errores y un error corta la de aciertos. Cuentan todas las respuestas de la sesión, también las de preguntas de otro nivel (RN-05) y la última, que puede cambiar el `final_level` (RN-08). Las rachas no pasan de una sesión a otra. | — |
 | RN-08 | Al crear la sesión se guarda su total de preguntas: el mínimo entre `PRACTICE_SESSION_SIZE` y los ejercicios publicados del tema. La sesión pasa a `completed` al responder ese total o cuando no quedan ejercicios disponibles (por ejemplo, si se archivaron). Se guarda `final_level` y `needs_reinforcement = (aciertos / respondidas × 100) < REINFORCEMENT_THRESHOLD_PERCENT`. | — |
 | RN-09 | **Anti-IDOR:** un `student` solo ve sus sesiones y su progreso; un `teacher` solo ve estudiantes de **sus** cursos. Acceso a recurso ajeno → 403. | 403 |
-| RN-10 | **Protección de menores:** solo datos ficticios en desarrollo y pruebas; la API nunca devuelve `password_hash`; los logs no registran respuestas ni nombres de estudiantes; las observaciones privadas del docente sobre un estudiante se guardarán cifradas (AES-256-GCM, Parte 2). | — |
+| RN-10 | **Protección de menores:** solo datos ficticios en desarrollo y pruebas; la API nunca devuelve `password_hash`; los logs no registran respuestas ni nombres de estudiantes; las observaciones privadas del docente sobre un estudiante se guardan cifradas (AES-256-GCM) y solo las lee quien las escribió. | — |
 | RN-11 | Nada se borra físicamente: los ejercicios se archivan y las sesiones e intentos se conservan (trazabilidad del progreso). | — |
 
 ## 6. Diagramas de estados
@@ -219,6 +233,11 @@ Como **estudiante**, quiero ver mi porcentaje de aciertos por tema en el tiempo,
 
 ### HU-08 Observaciones privadas cifradas — *Could* — Sprint 3
 Como **docente**, quiero anotar observaciones privadas de un estudiante, guardadas cifradas, para dar seguimiento sin exponer datos de un menor. (RN-10)
+- Dado un estudiante de mi curso, cuando guardo una observación, entonces la veo en su detalle con la fecha, la más reciente primero.
+- Dado un estudiante de otro curso, entonces recibo 403 y no se guarda nada.
+- Una observación vacía o de más de `OBSERVATION_MAX_LENGTH` (500) caracteres da un error 400.
+- En la base solo está el texto cifrado; el estudiante y los demás docentes no pueden leerla.
+- No se edita ni se borra (RN-11).
 
 ### HU-09 Reiniciar la contraseña de un estudiante — *Should* — Sprint 2
 Como **docente**, quiero reiniciar la contraseña de un estudiante de mi curso, para que pueda volver a entrar si la olvidó, sin pedirle un correo. (RN-01, RN-09)

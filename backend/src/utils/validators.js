@@ -9,6 +9,8 @@ const {
   EXERCISE_TEXT_MIN_LENGTH,
   EXERCISE_TEXT_MAX_LENGTH,
   EXPLANATION_MAX_LENGTH,
+  OBSERVATION_MIN_LENGTH,
+  OBSERVATION_MAX_LENGTH,
   USERNAME_PATTERN,
   PERCENT_SCALE,
 } = require('./constants')
@@ -21,6 +23,7 @@ const OPTION_RANGE_MESSAGE = `Debe estar entre 0 y ${LAST_OPTION_INDEX}`
 const lengthMessage = (min, max) => `Debe tener entre ${min} y ${max} caracteres`
 const STATEMENT_LENGTH_MESSAGE = lengthMessage(EXERCISE_TEXT_MIN_LENGTH, EXERCISE_TEXT_MAX_LENGTH)
 const EXPLANATION_LENGTH_MESSAGE = lengthMessage(EXERCISE_TEXT_MIN_LENGTH, EXPLANATION_MAX_LENGTH)
+const OBSERVATION_LENGTH_MESSAGE = lengthMessage(OBSERVATION_MIN_LENGTH, OBSERVATION_MAX_LENGTH)
 
 function isNonEmptyString(value) {
   return typeof value === 'string' && value.trim().length > 0
@@ -101,6 +104,12 @@ function validateAnswerInput(input = {}) {
   return [...validateId('exerciseId', input.exerciseId), ...validateChosenOption(input.chosenOption)]
 }
 
+// HU-08: el largo se mide sin los espacios de los extremos, que no se guardan.
+function validateObservationInput(input = {}) {
+  const esValida = hasLengthBetween(input.text, OBSERVATION_MIN_LENGTH, OBSERVATION_MAX_LENGTH)
+  return esValida ? [] : [{ field: 'text', message: OBSERVATION_LENGTH_MESSAGE }]
+}
+
 // RN-01 / §3: 4–20 caracteres [a-z0-9._].
 function isValidUsername(value) {
   return typeof value === 'string' && USERNAME_PATTERN.test(value)
@@ -156,6 +165,7 @@ module.exports = {
   validateExercise,
   validateChosenOption,
   validateAnswerInput,
+  validateObservationInput,
   isValidUsername,
   normalizeLogin,
   validateLoginInput,

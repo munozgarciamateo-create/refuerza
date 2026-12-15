@@ -1,4 +1,4 @@
-// Pruebas de los riesgos de docs/security-plan.md (R-01, R-02, R-03, R-05, R-06, R-07, R-08, R-09, R-10) y SE-01 a SE-04.
+// Pruebas de los riesgos de docs/security-plan.md (R-01, R-02, R-03, R-05, R-06, R-07, R-08, R-09, R-10, R-13) y SE-01 a SE-04.
 // Solo valores ficticios.
 const express = require('express')
 const request = require('supertest')
@@ -7,6 +7,12 @@ const app = require('../src/app')
 const config = require('../src/config')
 const { nextTestIp } = require('./helpers/ip')
 const practiceHelper = require('./helpers/practice')
+const {
+  observationRows,
+  clearObservations,
+  databaseDump,
+  tamperLastObservation,
+} = require('./helpers/observations')
 const { authenticate, authorize } = require('../src/middleware/auth')
 const { notFound, errorHandler } = require('../src/middleware/error')
 const { ConflictError } = require('../src/utils/errors')
@@ -940,5 +946,98 @@ describe('SE-03 (real): inyección y XSS en el panel del docente → 400, nunca 
       expect(res.body.error).toBe('Datos inválidos')
       expect(res.text).not.toContain(carga)
     }
+  })
+})
+
+// ---------------------------------------------------------------------------
+// HU-08: observaciones privadas cifradas. Textos ficticios.
+// ---------------------------------------------------------------------------
+
+const observationsPath = (courseId, studentId) => `/${courseId}/students/${studentId}/observations`
+
+function postObservation(token, path, text) {
+  return request(app)
+    .post(`/api/courses${path}`)
+    .set('Authorization', bearer(token))
+    .send({ text })
+}
+
+describe('R-08: observaciones solo del docente sobre sus estudiantes', () => {
+  const CASES = [
+    ['un curso ajeno', jorgeToken, ({ rosaCourse, ana }) => observationsPath(rosaCourse, ana)],
+    [
+      'un estudiante ajeno desde el curso propio',
+      rosaToken,
+      ({ rosaCourse, sofia }) => observationsPath(rosaCourse, sofia),
+    ],
+    [
+      'sus propias observaciones, siendo estudiante',
+      () => realToken(),
+      ({ rosaCourse, ana }) => observationsPath(rosaCourse, ana),
+    ],
+  ]
+
+  it.each(CASES)('R-08: %s → 403 al leer y al escribir, y no se guarda nada', async (_caso, getToken, path) => {
+    const before = observationRows().length
+    const token = await getToken()
+    const url = path(panelIds())
+    for (const res of [await getCourses(token, url), await postObservation(token, url, 'Nota ficticia')]) {
+      expect(res.status).toBe(403)
+      expect(res.body).toEqual(FORBIDDEN)
+    }
+    expect(observationRows()).toHaveLength(before)
+  })
+})
+
+describe('R-13: las observaciones se guardan cifradas', () => {
+  const SECRET_TEXT = 'Observación ficticia: se distrae en fracciones'
+
+  it('R-13: el texto plano no está en la base ni el cifrado en la API', async () => {
+    const token = await rosaToken()
+    const { rosaCourse, ana } = panelIds()
+    const path = observationsPath(rosaCourse, ana)
+    const created = await postObservation(token, path, SECRET_TEXT)
+    expect(created.status).toBe(201)
+
+    expect(databaseDump().includes(Buffer.from(SECRET_TEXT))).toBe(false)
+
+    const row = observationRows().at(-1)
+    const list = await getCourses(token, path)
+    for (const res of [created, list]) {
+      for (const secret of [row.ciphertext, row.iv, row.auth_tag]) {
+        expect(res.text).not.toContain(secret.toString('base64'))
+        expect(res.text).not.toContain(secret.toString('hex'))
+      }
+      expect(res.text).not.toMatch(/ciphertext|authTag|auth_tag|"iv"|"type":"Buffer"/)
+    }
+  })
+
+  it('R-13: un registro alterado → 500 genérico, sin detalles del cifrado', async () => {
+    const token = await rosaToken()
+    const { rosaCourse, ana } = panelIds()
+    const path = observationsPath(rosaCourse, ana)
+    await postObservation(token, path, SECRET_TEXT)
+    tamperLastObservation()
+
+    const res = await getCourses(token, path)
+    clearObservations()
+    expect(res.status).toBe(500)
+    expect(res.body).toEqual({ error: 'Error interno del servidor' })
+  })
+})
+
+describe('SE-03 (real): inyección y XSS en las observaciones', () => {
+  it.each(ATTACK_PAYLOADS)('SE-03: "%s" da 400 en los ids y en el texto queda literal', async (carga) => {
+    const token = await rosaToken()
+    const { rosaCourse, ana } = panelIds()
+    const encoded = encodeURIComponent(carga)
+    for (const path of [observationsPath(encoded, ana), observationsPath(rosaCourse, encoded)]) {
+      expect((await getCourses(token, path)).status).toBe(400)
+      expect((await postObservation(token, path, 'Nota ficticia')).status).toBe(400)
+    }
+    const res = await postObservation(token, observationsPath(rosaCourse, ana), carga)
+    expect(res.status).toBe(201)
+    expect(res.type).toBe('application/json')
+    expect(res.body.observation.text).toBe(carga)
   })
 })

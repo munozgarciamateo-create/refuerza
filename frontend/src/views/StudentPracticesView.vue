@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router'
 import AppBar from '../components/AppBar.vue'
 import LoadState from '../components/LoadState.vue'
 import PracticeSummaryItem from '../components/PracticeSummaryItem.vue'
+import StudentObservations from '../components/StudentObservations.vue'
 import { useLoader } from '../composables/useLoader.js'
 import { fetchStudentPractices } from '../services/courses.js'
 import { PANEL_ERRORS } from '../utils/errorMessages.js'
@@ -57,6 +58,10 @@ watch(() => [props.courseId, props.studentId], load, { immediate: true })
           :session="session"
         />
       </ul>
+      <StudentObservations
+        :course-id="courseId"
+        :student-id="studentId"
+      />
     </LoadState>
     <button
       type="button"

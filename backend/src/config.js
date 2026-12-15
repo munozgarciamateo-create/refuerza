@@ -5,6 +5,7 @@ require('dotenv').config()
 const {
   MIN_JWT_SECRET_LENGTH,
   MIN_PASSWORD_LENGTH,
+  ENCRYPTION_KEY_BYTES,
   SECONDS_PER_SECOND,
   SECONDS_PER_MINUTE,
   SECONDS_PER_HOUR,
@@ -45,6 +46,18 @@ function requireMinLength(name, env, minLength) {
 // R-01: una clave corta permitiría adivinarla y fabricar tokens.
 function resolveJwtSecret(env) {
   return requireMinLength('JWT_SECRET', env, MIN_JWT_SECRET_LENGTH)
+}
+
+// R-13: clave AES-256 de las observaciones, 32 bytes en base64 (el formato de generateValue en Render).
+// Buffer.from ignora los caracteres no válidos: por eso se compara con el valor original.
+function resolveObservationsKey(env) {
+  const raw = requireEnv('OBSERVATIONS_ENCRYPTION_KEY', env).trim()
+  const key = Buffer.from(raw, 'base64')
+  const esClaveValida = key.length === ENCRYPTION_KEY_BYTES && key.toString('base64') === raw
+  if (!esClaveValida) {
+    throw new Error(`OBSERVATIONS_ENCRYPTION_KEY debe ser de ${ENCRYPTION_KEY_BYTES} bytes en base64`)
+  }
+  return key
 }
 
 // Las contraseñas de la semilla de demostración nunca se escriben en el código: vienen del entorno.
@@ -119,6 +132,7 @@ const config = {
   port: parseInt(process.env.PORT, 10) || DEFAULT_PORT,
   jwtSecret: resolveJwtSecret(process.env),
   jwtExpiresIn: resolveJwtExpiresIn(process.env),
+  observationsKey: resolveObservationsKey(process.env),
   dbFile: resolveDbFile(process.env.DB_FILE || DEFAULT_DB_FILE),
   frontendUrl: process.env.FRONTEND_URL || 'http://localhost:5173',
   seedDemoData: parseBoolean(process.env.SEED_DEMO_DATA),
@@ -131,6 +145,7 @@ module.exports = config
 module.exports.parseBoolean = parseBoolean
 module.exports.resolveSeedPasswords = resolveSeedPasswords
 module.exports.resolveJwtSecret = resolveJwtSecret
+module.exports.resolveObservationsKey = resolveObservationsKey
 module.exports.parseDurationToSeconds = parseDurationToSeconds
 module.exports.resolveJwtExpiresIn = resolveJwtExpiresIn
 module.exports.resolveFrontendDist = resolveFrontendDist

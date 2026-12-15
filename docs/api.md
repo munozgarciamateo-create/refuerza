@@ -216,6 +216,8 @@ Solo `teacher`, y solo sobre **sus** cursos (RN-09). De cada estudiante se devue
 | GET | `/courses/mine` | Mis cursos |
 | GET | `/courses/:id/progress` | Estudiantes del curso con su resumen por tema (`?topicId=` opcional) |
 | GET | `/courses/:id/students/:studentId/practice-sessions` | Prácticas de un estudiante del curso |
+| GET | `/courses/:id/students/:studentId/observations` | Mis observaciones privadas sobre el estudiante (HU-08) |
+| POST | `/courses/:id/students/:studentId/observations` | Escribe una observación privada (HU-08) |
 
 Errores, en este orden de revisión:
 
@@ -228,6 +230,7 @@ Errores, en este orden de revisión:
 | Tema inexistente | 404 | `"Tema no encontrado"` |
 | `:studentId` no existe o no es un estudiante | 404 | `"Estudiante no encontrado"` |
 | El estudiante no es de ese curso (RN-09) | 403 | `"No tienes permiso para esta acción"` |
+| `text` faltante, vacío, que no es texto o de más de 500 caracteres (solo `POST …/observations`) | 400 | `"Datos inválidos"` + `details` (`field`: `text`) |
 
 ### `GET /courses/mine`
 `200` → `{ "courses": [ { "id": 1, "name": "3ro de Secundaria A", "studentCount": 2 } ] }`
@@ -265,6 +268,26 @@ Errores, en este orden de revisión:
 ] }
 ```
 `accuracyPercent` es `null` si todavía no respondió nada; `finalLevel` y `needsReinforcement` son `null` si está en curso.
+
+### `GET /courses/:id/students/:studentId/observations`
+`200` → de la más reciente a la más antigua; lista vacía si no hay.
+```json
+{ "observations": [
+  { "id": 7, "text": "Participa más cuando trabaja en grupo.", "createdAt": "2026-12-11T15:00:00.000Z" }
+] }
+```
+Solo salen las que escribió el docente del token. Un estudiante no puede leerlas (403).
+
+### `POST /courses/:id/students/:studentId/observations`
+```json
+{ "text": "Participa más cuando trabaja en grupo." }
+```
+`201` → `{ "observation": { "id": 7, "text": "...", "createdAt": "..." } }`
+
+- `text`: de 1 a 500 caracteres (`OBSERVATION_MAX_LENGTH`), sin contar los espacios de los extremos, que no se guardan.
+- Se guarda cifrado con AES-256-GCM (R-13). El texto cifrado, el IV y la etiqueta **nunca** salen por la API.
+- No se pueden editar ni borrar (RN-11).
+- Si un registro no se puede descifrar (clave cambiada o dato alterado), `GET` responde `500` con el mensaje genérico.
 
 ## Ejercicios (teacher) — Sprint 2
 
