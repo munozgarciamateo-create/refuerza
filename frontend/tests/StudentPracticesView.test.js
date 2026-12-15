@@ -128,3 +128,94 @@ describe('StudentPracticesView', () => {
     expect(wrapper.find('img').exists()).toBe(false)
   })
 })
+
+describe('StudentPracticesView: reiniciar la contraseña (HU-09)', () => {
+  const TEMPORARY = 'k7mpq2xwza'
+  const RESET_URL = '/courses/1/students/3/password-reset'
+
+  async function askReset(wrapper) {
+    await buttonWithText(wrapper, 'Reiniciar la contraseña').trigger('click')
+  }
+
+  async function confirmReset(wrapper) {
+    await buttonWithText(wrapper, 'Sí, reiniciar').trigger('click')
+    await flushPromises()
+  }
+
+  beforeEach(() => {
+    api.post.mockResolvedValue({ data: { temporaryPassword: TEMPORARY } })
+  })
+
+  it('pide confirmar antes de reiniciar, y cancelar no cambia nada', async () => {
+    const { wrapper } = await mountStudent()
+    await askReset(wrapper)
+
+    expect(wrapper.text()).toContain('La contraseña anterior dejará de funcionar')
+    expect(api.post).not.toHaveBeenCalled()
+
+    await buttonWithText(wrapper, 'Cancelar').trigger('click')
+    expect(api.post).not.toHaveBeenCalled()
+    expect(buttonWithText(wrapper, 'Reiniciar la contraseña')).toBeDefined()
+  })
+
+  it('muestra la contraseña temporal una sola vez y no la guarda', async () => {
+    const { wrapper, router } = await mountStudent()
+    await askReset(wrapper)
+    await confirmReset(wrapper)
+
+    expect(api.post).toHaveBeenCalledExactlyOnceWith(RESET_URL)
+    expect(wrapper.text()).toContain(TEMPORARY)
+    expect(wrapper.text()).toContain('no se volverá a mostrar')
+    expect(JSON.stringify({ ...sessionStorage, ...localStorage })).not.toContain(TEMPORARY)
+    expect(router.currentRoute.value.fullPath).toBe(PATH)
+
+    await buttonWithText(wrapper, 'Ya la anoté').trigger('click')
+    expect(wrapper.html()).not.toContain(TEMPORARY)
+  })
+
+  it('un doble toque envía un solo reinicio', async () => {
+    api.post.mockReturnValue(new Promise(() => {}))
+    const { wrapper } = await mountStudent()
+    await askReset(wrapper)
+    const button = buttonWithText(wrapper, 'Sí, reiniciar')
+    button.element.click()
+    button.element.click()
+    await flushPromises()
+
+    expect(api.post).toHaveBeenCalledTimes(1)
+  })
+
+  it('al pasar a otro estudiante no queda la contraseña del anterior', async () => {
+    const { wrapper, router } = await mountStudent()
+    await askReset(wrapper)
+    await confirmReset(wrapper)
+
+    respondSessions([], { id: 4, displayName: 'Luis M.' })
+    await router.push('/docente/cursos/1/estudiantes/4')
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('Luis M.')
+    expect(wrapper.html()).not.toContain(TEMPORARY)
+  })
+
+  it.each([
+    [429, 'Hiciste demasiados reinicios. Espera unos minutos.'],
+    [403, 'No tienes permiso para hacer esto.'],
+    [500, 'Algo salió mal. Intenta de nuevo.'],
+  ])('un %i muestra un mensaje claro, sin detalles técnicos', async (status, message) => {
+    api.post.mockRejectedValue(httpError(status))
+    const { wrapper } = await mountStudent()
+    await askReset(wrapper)
+    await confirmReset(wrapper)
+
+    expect(wrapper.find('[role="alert"]').text()).toBe(message)
+    expect(wrapper.text()).not.toContain('SQLITE')
+  })
+
+  it('si el estudiante no carga, no ofrece reiniciar', async () => {
+    api.get.mockRejectedValue(httpError(403))
+    const { wrapper } = await mountStudent()
+
+    expect(buttonWithText(wrapper, 'Reiniciar la contraseña')).toBeUndefined()
+  })
+})

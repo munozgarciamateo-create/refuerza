@@ -279,3 +279,44 @@ describe('parseValidId (ids de la URL)', () => {
     },
   )
 })
+
+describe('isValidPassword (RN-01)', () => {
+  const { isValidPassword } = require('../src/utils/validators')
+  const { MIN_PASSWORD_LENGTH, MAX_PASSWORD_BYTES } = require('../src/utils/constants')
+
+  it.each([
+    ['justo el mínimo', 'x'.repeat(MIN_PASSWORD_LENGTH), true],
+    ['uno menos que el mínimo', 'x'.repeat(MIN_PASSWORD_LENGTH - 1), false],
+    ['justo el máximo', 'x'.repeat(MAX_PASSWORD_BYTES), true],
+    ['uno más que el máximo', 'x'.repeat(MAX_PASSWORD_BYTES + 1), false],
+    ['el máximo se mide en bytes (ñ ocupa 2)', 'ñ'.repeat(MAX_PASSWORD_BYTES / 2 + 1), false],
+    ['solo espacios', ' '.repeat(MIN_PASSWORD_LENGTH), false],
+    ['un número', 12345678, false],
+    ['sin valor', undefined, false],
+  ])('%s', (_caso, value, expected) => {
+    expect(isValidPassword(value)).toBe(expected)
+  })
+})
+
+describe('isValidStudentName (RN-01: nombre + inicial)', () => {
+  const { isValidStudentName } = require('../src/utils/validators')
+
+  it.each(['Carla R.', 'María José Ñ.', "D'Angelo P.", '  Ana Q.  '])('"%s" es válido', (name) => {
+    expect(isValidStudentName(name)).toBe(true)
+  })
+
+  it.each(['Carla', 'Carla Rojas', 'Carla R', 'R.', '', '<b>Ana</b> Q.', `${'a'.repeat(40)} Q.`, 5, null])(
+    '"%s" no es válido',
+    (name) => {
+      expect(isValidStudentName(name)).toBe(false)
+    },
+  )
+})
+
+describe('normalizeEmail (HU-06)', () => {
+  const { normalizeEmail } = require('../src/utils/validators')
+
+  it('quita espacios y pasa a minúsculas', () => {
+    expect(normalizeEmail('  Rosa.Vargas@Refuerza.TEST ')).toBe('rosa.vargas@refuerza.test')
+  })
+})

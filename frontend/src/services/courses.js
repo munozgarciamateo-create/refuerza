@@ -23,3 +23,16 @@ export async function fetchStudentPractices(courseId, studentId) {
   )
   return data
 }
+
+export async function createStudent(courseId, student) {
+  const { data } = await api.post(`${COURSES_PATH}/${courseId}/students`, student)
+  return data.student
+}
+
+// La contraseña temporal llega solo en esta respuesta: no se puede volver a pedir.
+export async function resetStudentPassword(courseId, studentId) {
+  const { data } = await api.post(
+    `${COURSES_PATH}/${courseId}/students/${studentId}/password-reset`,
+  )
+  return data.temporaryPassword
+}

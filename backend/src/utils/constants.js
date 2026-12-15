@@ -9,9 +9,16 @@ const STREAK_TO_LEVEL_UP = 3
 const STREAK_TO_LEVEL_DOWN = 2
 const REINFORCEMENT_THRESHOLD_PERCENT = 60
 const MIN_PASSWORD_LENGTH = 8
+// bcrypt ignora lo que pasa de 72 bytes: una contraseña más larga se rechaza en vez de cortarse.
+const MAX_PASSWORD_BYTES = 72
 const BCRYPT_ROUNDS = 10
+// Contraseña temporal (HU-09): sin caracteres que se confunden al copiarla a mano (0/o, 1/l/i).
+const TEMP_PASSWORD_LENGTH = 10
+const UNAMBIGUOUS_CHARACTERS = 'abcdefghjkmnpqrstuvwxyz23456789'
 const DISPLAY_NAME_MIN_LENGTH = 2
 const DISPLAY_NAME_MAX_LENGTH = 40
+// Nombre + inicial del apellido con punto ("Carla R."): minimización de datos (RN-01).
+const STUDENT_DISPLAY_NAME_PATTERN = /^\p{L}[\p{L}\p{M}'’ -]* \p{Lu}\.$/u
 const EXERCISE_TEXT_MIN_LENGTH = 10
 const EXERCISE_TEXT_MAX_LENGTH = 500
 // Explicación: ~3 líneas cortas en un celular (~40 caracteres por línea a 16 px).
@@ -39,6 +46,11 @@ const LOGIN_RATE_WINDOW_MINUTES = 15
 const LOGIN_RATE_WINDOW_MS = LOGIN_RATE_WINDOW_MINUTES * SECONDS_PER_MINUTE * MS_PER_SECOND
 const MAX_FAILED_LOGINS_PER_ACCOUNT = 5
 const MAX_FAILED_LOGINS_PER_IP = 50
+
+// Reinicios de contraseña por docente (docs/security-plan.md R-14). Cuentan todos, también los fallidos.
+const PASSWORD_RESET_WINDOW_MINUTES = 15
+const PASSWORD_RESET_WINDOW_MS = PASSWORD_RESET_WINDOW_MINUTES * SECONDS_PER_MINUTE * MS_PER_SECOND
+const MAX_PASSWORD_RESETS_PER_TEACHER = 10
 
 // Proxies de confianza delante del servidor (TRUST_PROXY_HOPS). 0 = sin proxy: se usa la IP del socket.
 const DEFAULT_TRUST_PROXY_HOPS = 0
@@ -109,9 +121,13 @@ module.exports = {
   STREAK_TO_LEVEL_DOWN,
   REINFORCEMENT_THRESHOLD_PERCENT,
   MIN_PASSWORD_LENGTH,
+  MAX_PASSWORD_BYTES,
   BCRYPT_ROUNDS,
+  TEMP_PASSWORD_LENGTH,
+  UNAMBIGUOUS_CHARACTERS,
   DISPLAY_NAME_MIN_LENGTH,
   DISPLAY_NAME_MAX_LENGTH,
+  STUDENT_DISPLAY_NAME_PATTERN,
   EXERCISE_TEXT_MIN_LENGTH,
   EXERCISE_TEXT_MAX_LENGTH,
   EXPLANATION_MAX_LENGTH,
@@ -132,6 +148,9 @@ module.exports = {
   LOGIN_RATE_WINDOW_MS,
   MAX_FAILED_LOGINS_PER_ACCOUNT,
   MAX_FAILED_LOGINS_PER_IP,
+  PASSWORD_RESET_WINDOW_MINUTES,
+  PASSWORD_RESET_WINDOW_MS,
+  MAX_PASSWORD_RESETS_PER_TEACHER,
   DEFAULT_TRUST_PROXY_HOPS,
   BYTES_PER_KB,
   MAX_JSON_BODY_KB,

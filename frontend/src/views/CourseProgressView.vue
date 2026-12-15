@@ -35,6 +35,10 @@ function openStudent(studentId) {
   router.push({ name: 'estudiante', params: { courseId: props.courseId, studentId } })
 }
 
+function openNewStudent() {
+  router.push({ name: 'nuevo-estudiante', params: { courseId: props.courseId } })
+}
+
 function goToCourses() {
   router.push({ name: 'docente' })
 }
@@ -73,6 +77,13 @@ watch(() => props.courseId, load, { immediate: true })
           @select="openStudent(student.id)"
         />
       </section>
+      <button
+        type="button"
+        class="boton boton-primario"
+        @click="openNewStudent"
+      >
+        Crear cuenta de estudiante
+      </button>
     </LoadState>
     <button
       type="button"

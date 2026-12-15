@@ -1,4 +1,4 @@
-// Pruebas de los riesgos de docs/security-plan.md (R-01, R-02, R-03, R-05, R-06, R-07, R-08, R-09, R-10, R-13) y SE-01 a SE-04.
+// Pruebas de los riesgos de docs/security-plan.md (R-01, R-02, R-03, R-05, R-06, R-07, R-08, R-09, R-10, R-13, R-14) y SE-01 a SE-04.
 // Solo valores ficticios.
 const express = require('express')
 const request = require('supertest')
@@ -36,6 +36,7 @@ const {
   MIN_LEVEL,
   MAX_FAILED_LOGINS_PER_ACCOUNT,
   MAX_FAILED_LOGINS_PER_IP,
+  MAX_PASSWORD_RESETS_PER_TEACHER,
 } = require('../src/utils/constants')
 
 const FILLER = 'x'
@@ -946,6 +947,151 @@ describe('SE-03 (real): inyección y XSS en el panel del docente → 400, nunca 
       expect(res.body.error).toBe('Datos inválidos')
       expect(res.text).not.toContain(carga)
     }
+  })
+})
+
+// ---------------------------------------------------------------------------
+// HU-06 y HU-09: crear cuentas y reiniciar contraseñas. Cada prueba usa un docente nuevo
+// para no compartir el contador de reinicios (R-14).
+// ---------------------------------------------------------------------------
+
+const studentsPath = (courseId) => `/${courseId}/students`
+const resetPath = (courseId, studentId) => `/${courseId}/students/${studentId}/password-reset`
+const NEW_STUDENT_PASSWORD = 'clave-ficticia-inicial'
+
+function postCourses(token, path, body) {
+  return request(app).post(`/api/courses${path}`).set('Authorization', bearer(token)).send(body)
+}
+
+function newStudentBody(username) {
+  return { displayName: 'Carla R.', username, password: NEW_STUDENT_PASSWORD }
+}
+
+describe('SE-02 (real) / R-08: un docente solo crea cuentas y reinicia claves en sus cursos', () => {
+  function expectForbidden(res) {
+    expect(res.status).toBe(403)
+    expect(res.body).toEqual(FORBIDDEN)
+  }
+
+  it('R-08: crear una cuenta en un curso ajeno → 403 y no se guarda nada', async () => {
+    const { token } = practiceHelper.createTeacher()
+    const before = practiceHelper.countUsers()
+    expectForbidden(
+      await postCourses(token, studentsPath(panelIds().rosaCourse), newStudentBody('ajeno.r')),
+    )
+    expect(practiceHelper.countUsers()).toBe(before)
+  })
+
+  it('R-08: en un curso ajeno da 403 antes de revisar los datos', async () => {
+    const { token } = practiceHelper.createTeacher()
+    expectForbidden(await postCourses(token, studentsPath(panelIds().rosaCourse), {}))
+  })
+
+  it('R-08: un estudiante no crea cuentas ni reinicia claves, ni la suya → 403', async () => {
+    const { rosaCourse, ana } = panelIds()
+    const token = await realToken()
+    const { password_hash: before } = practiceHelper.userRow(ana)
+    expectForbidden(await postCourses(token, studentsPath(rosaCourse), newStudentBody('carla.x')))
+    expectForbidden(await postCourses(token, resetPath(rosaCourse, ana)))
+    expect(practiceHelper.userRow(ana).password_hash).toBe(before)
+  })
+
+  it.each([
+    ['en el curso ajeno', ({ rosaCourse }) => rosaCourse],
+    ['pedido desde el curso propio', (_ids, ownCourse) => ownCourse],
+  ])('R-08: reiniciar la clave de un estudiante ajeno %s → 403 y no cambia', async (_caso, courseOf) => {
+    const ids = panelIds()
+    const { token, courseId } = practiceHelper.createTeacher()
+    const { password_hash: before } = practiceHelper.userRow(ids.ana)
+    expectForbidden(await postCourses(token, resetPath(courseOf(ids, courseId), ids.ana)))
+    expect(practiceHelper.userRow(ids.ana).password_hash).toBe(before)
+  })
+
+  it('sin token → 401 en las dos rutas', async () => {
+    const { rosaCourse, ana } = panelIds()
+    for (const path of [studentsPath(rosaCourse), resetPath(rosaCourse, ana)]) {
+      const res = await request(app).post(`/api/courses${path}`).send({})
+      expect(res.status).toBe(401)
+    }
+  })
+})
+
+describe('R-10: crear y reiniciar nunca devuelven el hash', () => {
+  it('R-10: solo salen los campos permitidos', async () => {
+    const { token, courseId } = practiceHelper.createTeacher()
+    const created = await postCourses(token, studentsPath(courseId), newStudentBody('sin.hash'))
+    expect(created.status).toBe(201)
+    const reset = await postCourses(token, resetPath(courseId, created.body.student.id))
+    expect(reset.status).toBe(200)
+    expect(Object.keys(reset.body)).toEqual(['temporaryPassword'])
+    for (const res of [created, reset]) {
+      expect(res.text).not.toMatch(/password_?hash/i)
+      expect(res.text).not.toContain('$2')
+    }
+    expect(created.text).not.toContain(NEW_STUDENT_PASSWORD)
+  })
+})
+
+describe('R-14: límite de reinicios de contraseña por docente', () => {
+  it(
+    'R-14: al superar MAX_PASSWORD_RESETS_PER_TEACHER → 429, la clave no cambia y otro docente sí puede',
+    async () => {
+      const teacher = practiceHelper.createTeacher()
+      const studentId = practiceHelper.createStudent(teacher.courseId, 'Eva P.')
+      const statuses = []
+      for (let i = 0; i < MAX_PASSWORD_RESETS_PER_TEACHER; i += 1) {
+        const res = await postCourses(teacher.token, resetPath(teacher.courseId, studentId))
+        statuses.push(res.status)
+      }
+      expect(statuses).toEqual(repeated(200, MAX_PASSWORD_RESETS_PER_TEACHER))
+
+      const { password_hash: before } = practiceHelper.userRow(studentId)
+      // Cambiar de IP no sirve: el contador es del docente.
+      const blocked = await postCourses(
+        teacher.token,
+        resetPath(teacher.courseId, studentId),
+      ).set('X-Forwarded-For', nextTestIp())
+      expect(blocked.status).toBe(429)
+      expect(blocked.body).toEqual(TOO_MANY_ATTEMPTS)
+      expect(practiceHelper.userRow(studentId).password_hash).toBe(before)
+
+      const other = practiceHelper.createTeacher()
+      const otherStudent = practiceHelper.createStudent(other.courseId, 'Leo T.')
+      const allowed = await postCourses(other.token, resetPath(other.courseId, otherStudent))
+      expect(allowed.status).toBe(200)
+    },
+    RATE_LIMIT_TEST_TIMEOUT_MS,
+  )
+
+  it('R-14: los intentos fallidos también cuentan', async () => {
+    const { token, courseId } = practiceHelper.createTeacher()
+    const path = resetPath(courseId, practiceHelper.NONEXISTENT_ID)
+    const statuses = []
+    for (let i = 0; i <= MAX_PASSWORD_RESETS_PER_TEACHER; i += 1) {
+      statuses.push((await postCourses(token, path)).status)
+    }
+    expect(statuses).toEqual([...repeated(404, MAX_PASSWORD_RESETS_PER_TEACHER), 429])
+  })
+})
+
+describe('SE-03 (real): inyección y XSS al crear y reiniciar → 400, nunca 500', () => {
+  it.each(ATTACK_PAYLOADS)('SE-03: "%s" en la URL y en los datos', async (carga) => {
+    const { token, courseId } = practiceHelper.createTeacher()
+    const before = practiceHelper.countUsers()
+    const encoded = encodeURIComponent(carga)
+    const responses = await Promise.all([
+      postCourses(token, studentsPath(encoded), newStudentBody('carga.url')),
+      postCourses(token, studentsPath(courseId), { ...newStudentBody('carga.nombre'), displayName: carga }),
+      postCourses(token, studentsPath(courseId), newStudentBody(carga)),
+      postCourses(token, resetPath(encoded, 1)),
+      postCourses(token, resetPath(courseId, encoded)),
+    ])
+    for (const res of responses) {
+      expect(res.status).toBe(400)
+      expect(res.body.error).toBe('Datos inválidos')
+      expect(res.text).not.toContain(carga)
+    }
+    expect(practiceHelper.countUsers()).toBe(before)
   })
 })
 

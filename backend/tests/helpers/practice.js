@@ -20,6 +20,7 @@ const UNUSABLE_HASH = 'sin-clave'
 
 let topicCounter = 0
 let studentCounter = 0
+let teacherCounter = 0
 
 function userIdByLogin(login) {
   return db.prepare('SELECT id FROM users WHERE username = ? OR email = ?').get(login, login).id
@@ -118,6 +119,28 @@ function insertPractice({
   return Number(result.lastInsertRowid)
 }
 
+// Docente nuevo con un curso propio: cada prueba tiene su contador de reinicios (R-14).
+function createTeacher() {
+  teacherCounter += 1
+  const login = `docente.ficticio.${teacherCounter}@refuerza.test`
+  db.prepare('INSERT INTO users (role, display_name, email, password_hash) VALUES (?, ?, ?, ?)').run(
+    ROLES.TEACHER,
+    `Prof. Ficticio ${teacherCounter}`,
+    login,
+    UNUSABLE_HASH,
+  )
+  const courseId = createCourse(login, `Curso ficticio ${teacherCounter}`)
+  return { token: tokenFor(login, ROLES.TEACHER), courseId }
+}
+
+function userRow(id) {
+  return db.prepare('SELECT * FROM users WHERE id = ?').get(id)
+}
+
+function countUsers() {
+  return db.prepare('SELECT COUNT(*) AS count FROM users').get().count
+}
+
 function courseIdOf(teacherLogin) {
   return db
     .prepare('SELECT id FROM courses WHERE teacher_id = ? ORDER BY id LIMIT 1')
@@ -202,6 +225,9 @@ module.exports = {
   courseIdOf,
   createCourse,
   createStudent,
+  createTeacher,
+  userRow,
+  countUsers,
   archiveExercises,
   answerKey,
   otherExerciseId,

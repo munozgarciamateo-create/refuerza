@@ -60,6 +60,15 @@ export const PROGRESS_STATUS = Object.freeze({
 export const DISPLAY_LOCALE = 'es-BO'
 export const DISPLAY_TIME_ZONE = 'America/La_Paz'
 
+// Reglas de una cuenta de estudiante (docs/dominio.md §3 y §4). El servidor las vuelve a revisar.
+export const DISPLAY_NAME_MAX_LENGTH = 40
+export const STUDENT_DISPLAY_NAME_PATTERN = /^\p{L}[\p{L}\p{M}'’ -]* \p{Lu}\.$/u
+export const USERNAME_MIN_LENGTH = 4
+export const USERNAME_MAX_LENGTH = 20
+export const USERNAME_PATTERN = new RegExp(`^[a-z0-9._]{${USERNAME_MIN_LENGTH},${USERNAME_MAX_LENGTH}}$`)
+export const MIN_PASSWORD_LENGTH = 8
+export const MAX_PASSWORD_BYTES = 72
+
 // Igual que en el backend (docs/dominio.md §4); el servidor lo vuelve a comprobar.
 export const OBSERVATION_MAX_LENGTH = 500
 
@@ -71,6 +80,14 @@ export const MESSAGES = Object.freeze({
   PRACTICE_NOT_FOUND: 'No encontramos esta práctica.',
   PANEL_FORBIDDEN: 'No tienes permiso para ver esta información.',
   PANEL_NOT_FOUND: 'No encontramos esta información.',
+  ACTION_FORBIDDEN: 'No tienes permiso para hacer esto.',
+  CHECK_DATA: 'Revisa los datos e intenta de nuevo.',
+  USERNAME_TAKEN: 'Ese usuario ya existe. Prueba con otro.',
+  TOO_MANY_RESETS: 'Hiciste demasiados reinicios. Espera unos minutos.',
+  INVALID_STUDENT_NAME: 'Escribe el nombre y la inicial del apellido con punto, como "Carla R."',
+  INVALID_USERNAME: `Usa de ${USERNAME_MIN_LENGTH} a ${USERNAME_MAX_LENGTH} letras minúsculas sin tilde, números, punto o guion bajo.`,
+  SHORT_PASSWORD: `Usa al menos ${MIN_PASSWORD_LENGTH} caracteres.`,
+  LONG_PASSWORD: 'La contraseña es demasiado larga.',
   EMPTY_OBSERVATION: 'Escribe la observación antes de guardar.',
   OBSERVATION_SAVED: 'Observación guardada.',
   TOPIC_WITHOUT_EXERCISES: 'Este tema todavía no tiene ejercicios suficientes.',

@@ -41,9 +41,9 @@ las sesiones y número de estudiantes marcados "necesita refuerzo" que dejan de 
 | id | entero | PK |
 | role | texto | `teacher` \| `student` |
 | display_name | texto | obligatorio, 2–40 caracteres. Para estudiantes: **nombre + inicial del apellido** (minimización de datos) |
-| email | texto | solo `teacher`; único; formato email |
+| email | texto | solo `teacher`; único; formato email; se guarda siempre en **minúsculas** |
 | username | texto | solo `student`; único; 4–20 caracteres `[a-z0-9._]` |
-| password_hash | texto | bcrypt; contraseña en claro mínimo 8 caracteres |
+| password_hash | texto | bcrypt; contraseña en claro mínimo 8 caracteres y máximo 72 bytes |
 | course_id | entero | FK a `courses`; obligatorio si `student`, nulo si `teacher` |
 | created_at | fecha-hora | automático |
 
@@ -132,6 +132,11 @@ números sueltos en la lógica.**
 | `REINFORCEMENT_THRESHOLD_PERCENT` | `60` | Por debajo de este % de aciertos la sesión marca "necesita refuerzo" |
 | `EXPLANATION_MAX_LENGTH` | `120` | Largo máximo de la explicación: unas 3 líneas cortas en un celular (~40 caracteres por línea con letra de 16 px) |
 | `MIN_PASSWORD_LENGTH` | `8` | Contraseñas (también las de la semilla: `SEED_*_PASSWORD`) |
+| `MAX_PASSWORD_BYTES` | `72` | Largo máximo de una contraseña: bcrypt ignora lo que pase de ahí |
+| `TEMP_PASSWORD_LENGTH` | `10` | Largo de la contraseña temporal que genera el servidor (HU-09) |
+| `UNAMBIGUOUS_CHARACTERS` | minúsculas y dígitos, sin `0 o 1 l i` | Caracteres de la contraseña temporal: sin los que se confunden al copiarla a mano |
+| `MAX_PASSWORD_RESETS_PER_TEACHER` | `10` cada 15 min | Reinicios de contraseña por docente, también los fallidos (R-14) |
+| `STUDENT_DISPLAY_NAME_PATTERN` | nombre + inicial con punto | Forma de `display_name` de un estudiante: "Carla R." (RN-01) |
 | `MIN_JWT_SECRET_LENGTH` | `32` | Largo mínimo de `JWT_SECRET`; si es menor, el servidor no arranca |
 | `MAX_JWT_EXPIRES_IN_SECONDS` | `7200` (2 h) | Duración máxima del token (RNF-01); `JWT_EXPIRES_IN` mayor impide arrancar |
 | `MAX_JSON_BODY_BYTES` | `5120` (5 KB) | Tamaño máximo del cuerpo JSON (RNF-03, R-05); si se supera responde 413 |
@@ -147,7 +152,7 @@ números sueltos en la lógica.**
 
 | ID | Regla | Error esperado |
 |---|---|---|
-| RN-01 | Solo un `teacher` crea cuentas `student`, y solo en **sus** cursos. El `username` es único. Los datos del estudiante se limitan a nombre + inicial y `username`. | 403 / 409 / 400 |
+| RN-01 | Solo un `teacher` crea cuentas `student`, y solo en **sus** cursos. El `username` es único. Los datos del estudiante se limitan a nombre + inicial ("Carla R."; un apellido completo se rechaza) y `username`. Solo ese docente puede reiniciar la contraseña del estudiante. | 403 / 409 / 400 |
 | RN-02 | Un ejercicio es válido si: tema existente, nivel en rango, enunciado de 10–500 caracteres, explicación de 10–`EXPLANATION_MAX_LENGTH` (120) caracteres, exactamente `OPTIONS_PER_EXERCISE` opciones no vacías y distintas, `correct_option` dentro del rango. | 400 / 404 |
 | RN-03 | Estados de ejercicio: `draft → published → archived`. Solo se edita en `draft`. Solo los `published` aparecen en la práctica. `archived` es final. Cualquier otra transición → 409. | 409 |
 | RN-04 | Para iniciar una sesión, el tema debe tener al menos `MIN_PUBLISHED_TO_PRACTICE` ejercicios publicados. Un estudiante tiene como máximo **una** sesión `in_progress` por tema. El nivel inicial es el `final_level` de su última sesión completada en ese tema, o `MIN_LEVEL` si no tiene. | 409 / 404 |
@@ -227,6 +232,11 @@ Como **docente**, quiero crear ejercicios sin publicar (`draft`), revisarlos y p
 
 ### HU-06 Crear cuentas de mis estudiantes — *Should* — Sprint 2
 Como **docente**, quiero crear las cuentas de mis estudiantes con nombre + inicial y un usuario, para que puedan entrar sin usar correo personal. (RN-01)
+- Dado un curso mío, cuando escribo nombre + inicial, usuario y contraseña inicial, entonces la cuenta se crea y el estudiante puede entrar.
+- Dado un curso de otro docente, cuando intento crear una cuenta, entonces recibo 403 y no se guarda nada.
+- Dado un usuario que ya existe (en cualquier curso), entonces veo un aviso y puedo escribir otro (409).
+- Dados un apellido completo, un usuario inválido o una contraseña de menos de `MIN_PASSWORD_LENGTH` (8) caracteres, entonces veo qué campo corregir (400).
+- En ningún paso se pide el correo del estudiante. Los correos de los docentes se guardan en minúsculas.
 
 ### HU-07 Ver mi progreso — *Could* — Sprint 3
 Como **estudiante**, quiero ver mi porcentaje de aciertos por tema en el tiempo, para notar mi avance.
@@ -241,11 +251,11 @@ Como **docente**, quiero anotar observaciones privadas de un estudiante, guardad
 
 ### HU-09 Reiniciar la contraseña de un estudiante — *Should* — Sprint 2
 Como **docente**, quiero reiniciar la contraseña de un estudiante de mi curso, para que pueda volver a entrar si la olvidó, sin pedirle un correo. (RN-01, RN-09)
-- Dado un estudiante de mi curso, cuando reinicio su contraseña, entonces pongo una contraseña temporal y se la entrego en clase.
+- Dado un estudiante de mi curso, cuando reinicio su contraseña y confirmo, entonces el sistema genera una contraseña temporal, la veo **una sola vez** y se la entrego en clase.
 - Dado un estudiante de otro curso, cuando intento reiniciar su contraseña, entonces recibo 403 y no cambia nada.
-- Dada una contraseña temporal de menos de `MIN_PASSWORD_LENGTH` (8) caracteres, cuando la guardo, entonces veo un error 400.
+- Dados más de `MAX_PASSWORD_RESETS_PER_TEACHER` (10) reinicios en 15 minutos, entonces recibo 429 y no cambia nada.
 - Dado un reinicio exitoso, cuando el estudiante inicia sesión, entonces la contraseña anterior ya no sirve y la nueva sí.
-- La contraseña nueva se guarda solo con bcrypt: nunca se devuelve en la respuesta ni se escribe en los logs.
+- La contraseña temporal aparece solo en la respuesta del reinicio. Se guarda únicamente con bcrypt, no se puede volver a consultar y nunca se escribe en los logs.
 - En ningún paso se le pide correo al estudiante.
 
 ## 8. Requisitos no funcionales

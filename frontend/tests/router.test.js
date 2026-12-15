@@ -85,6 +85,7 @@ describe('guardias del router', () => {
   it.each([
     ['/docente/cursos/1', 'curso'],
     ['/docente/cursos/1/estudiantes/3', 'estudiante'],
+    ['/docente/cursos/1/estudiantes/nuevo', 'nuevo-estudiante'],
   ])('%s es solo para el docente', async (path, name) => {
     expect(await navigate(null, path)).toBe('login')
     expect(await navigate(STUDENT, path)).toBe('temas')
