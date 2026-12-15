@@ -5,7 +5,7 @@ const app = require('../src/app')
 const {
   MIN_PASSWORD_LENGTH,
   TEMP_PASSWORD_LENGTH,
-  TEMP_PASSWORD_ALPHABET,
+  UNAMBIGUOUS_CHARACTERS,
 } = require('../src/utils/constants')
 const { nextTestIp } = require('./helpers/ip')
 const {
@@ -140,7 +140,7 @@ describe('POST /courses/:id/students/:studentId/password-reset (HU-09)', () => {
 
     const { temporaryPassword } = res.body
     expect(temporaryPassword).toHaveLength(TEMP_PASSWORD_LENGTH)
-    expect([...temporaryPassword].every((char) => TEMP_PASSWORD_ALPHABET.includes(char))).toBe(true)
+    expect([...temporaryPassword].every((char) => UNAMBIGUOUS_CHARACTERS.includes(char))).toBe(true)
 
     expect((await login(username, INITIAL_PASSWORD)).status).toBe(401)
     expect((await login(username, temporaryPassword)).status).toBe(200)

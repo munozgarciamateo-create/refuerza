@@ -14,7 +14,7 @@ const MAX_PASSWORD_BYTES = 72
 const BCRYPT_ROUNDS = 10
 // Contraseña temporal (HU-09): sin caracteres que se confunden al copiarla a mano (0/o, 1/l/i).
 const TEMP_PASSWORD_LENGTH = 10
-const TEMP_PASSWORD_ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789'
+const UNAMBIGUOUS_CHARACTERS = 'abcdefghjkmnpqrstuvwxyz23456789'
 const DISPLAY_NAME_MIN_LENGTH = 2
 const DISPLAY_NAME_MAX_LENGTH = 40
 // Nombre + inicial del apellido con punto ("Carla R."): minimización de datos (RN-01).
@@ -114,7 +114,7 @@ module.exports = {
   MAX_PASSWORD_BYTES,
   BCRYPT_ROUNDS,
   TEMP_PASSWORD_LENGTH,
-  TEMP_PASSWORD_ALPHABET,
+  UNAMBIGUOUS_CHARACTERS,
   DISPLAY_NAME_MIN_LENGTH,
   DISPLAY_NAME_MAX_LENGTH,
   STUDENT_DISPLAY_NAME_PATTERN,

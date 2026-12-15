@@ -123,7 +123,7 @@ números sueltos en la lógica.**
 | `MIN_PASSWORD_LENGTH` | `8` | Contraseñas (también las de la semilla: `SEED_*_PASSWORD`) |
 | `MAX_PASSWORD_BYTES` | `72` | Largo máximo de una contraseña: bcrypt ignora lo que pase de ahí |
 | `TEMP_PASSWORD_LENGTH` | `10` | Largo de la contraseña temporal que genera el servidor (HU-09) |
-| `TEMP_PASSWORD_ALPHABET` | minúsculas y dígitos, sin `0 o 1 l i` | Caracteres de la contraseña temporal: sin los que se confunden al copiarla a mano |
+| `UNAMBIGUOUS_CHARACTERS` | minúsculas y dígitos, sin `0 o 1 l i` | Caracteres de la contraseña temporal: sin los que se confunden al copiarla a mano |
 | `MAX_PASSWORD_RESETS_PER_TEACHER` | `10` cada 15 min | Reinicios de contraseña por docente, también los fallidos (R-13) |
 | `STUDENT_DISPLAY_NAME_PATTERN` | nombre + inicial con punto | Forma de `display_name` de un estudiante: "Carla R." (RN-01) |
 | `MIN_JWT_SECRET_LENGTH` | `32` | Largo mínimo de `JWT_SECRET`; si es menor, el servidor no arranca |

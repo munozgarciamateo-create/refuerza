@@ -7,19 +7,19 @@ const { findOwnedCourse, findStudentOfCourse } = require('./course.service')
 const {
   BCRYPT_ROUNDS,
   TEMP_PASSWORD_LENGTH,
-  TEMP_PASSWORD_ALPHABET,
+  UNAMBIGUOUS_CHARACTERS,
 } = require('../utils/constants')
 const { ConflictError } = require('../utils/errors')
 const { parseValidId, validateStudentInput, assertValid } = require('../utils/validators')
 
-const USERNAME_TAKEN_MESSAGE = 'Ese nombre de usuario ya existe'
+const DUPLICATE_ACCOUNT_MESSAGE = 'Ese nombre de usuario ya existe'
 
 // Sin consulta previa: UNIQUE decide, también si dos altas llegan a la vez.
 function insertStudentOrFail(student) {
   try {
     return userModel.insertStudent(student)
   } catch (err) {
-    if (isUniqueViolation(err)) throw new ConflictError(USERNAME_TAKEN_MESSAGE)
+    if (isUniqueViolation(err)) throw new ConflictError(DUPLICATE_ACCOUNT_MESSAGE)
     throw err
   }
 }
@@ -39,7 +39,7 @@ async function createStudent(teacherId, rawCourseId, input = {}) {
 
 // crypto.randomInt: azar criptográfico y sin sesgo (nunca Math.random para una contraseña).
 function generateTemporaryPassword() {
-  const randomChar = () => TEMP_PASSWORD_ALPHABET[crypto.randomInt(TEMP_PASSWORD_ALPHABET.length)]
+  const randomChar = () => UNAMBIGUOUS_CHARACTERS[crypto.randomInt(UNAMBIGUOUS_CHARACTERS.length)]
   return Array.from({ length: TEMP_PASSWORD_LENGTH }, randomChar).join('')
 }
 
