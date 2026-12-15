@@ -10,10 +10,13 @@ export const useAuthStore = defineStore('auth', {
   state: () => ({
     token: sessionStorage.getItem(TOKEN_STORAGE_KEY),
     user: null,
+    // Ruta que no se pudo abrir porque /auth/me no respondió; null si no hay problema.
+    rutaPendiente: null,
   }),
 
   getters: {
     estaAutenticado: (state) => Boolean(state.token && state.user),
+    sinConexion: (state) => state.rutaPendiente !== null,
     esDocente: (state) => state.user?.role === ROLES.TEACHER,
     esEstudiante: (state) => state.user?.role === ROLES.STUDENT,
   },
@@ -29,12 +32,18 @@ export const useAuthStore = defineStore('auth', {
     async loadMe() {
       const { data } = await api.get('/auth/me')
       this.user = data.user
+      this.rutaPendiente = null
+    },
+
+    esperarConexion(ruta) {
+      this.rutaPendiente = ruta
     },
 
     logout() {
       sessionStorage.removeItem(TOKEN_STORAGE_KEY)
       this.token = null
       this.user = null
+      this.rutaPendiente = null
     },
   },
 })

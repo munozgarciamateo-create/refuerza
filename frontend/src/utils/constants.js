@@ -18,6 +18,9 @@ export const LOGIN_PATH = '/auth/login'
 export const HTTP_STATUS = Object.freeze({
   BAD_REQUEST: 400,
   UNAUTHORIZED: 401,
+  FORBIDDEN: 403,
+  NOT_FOUND: 404,
+  CONFLICT: 409,
   TOO_MANY_REQUESTS: 429,
 })
 
@@ -27,7 +30,30 @@ export const LOGIN_ERRORS_WITH_SAFE_MESSAGE = Object.freeze([
   HTTP_STATUS.TOO_MANY_REQUESTS,
 ])
 
+// Materias en el orden en que se muestran.
+export const SUBJECT_LABELS = Object.freeze({
+  math: 'Matemáticas',
+  reading: 'Lectura',
+  science: 'Ciencias',
+})
+
+// El nivel se muestra con palabras, no con números (docs/dominio.md §4).
+export const LEVEL_LABELS = Object.freeze({
+  1: 'Básico',
+  2: 'Intermedio',
+  3: 'Avanzado',
+})
+
+export const SESSION_STATUS = Object.freeze({
+  IN_PROGRESS: 'in_progress',
+  COMPLETED: 'completed',
+})
+
 export const MESSAGES = Object.freeze({
   INCOMPLETE_DATA: 'Escribe tu usuario y tu contraseña.',
   NO_CONNECTION: 'No pudimos conectarnos. Revisa tu internet e intenta de nuevo.',
+  OFFLINE: 'Sin conexión. Revisa tu internet e intenta de nuevo.',
+  UNEXPECTED: 'Algo salió mal. Intenta de nuevo.',
+  PRACTICE_NOT_FOUND: 'No encontramos esta práctica.',
+  TOPIC_WITHOUT_EXERCISES: 'Este tema todavía no tiene ejercicios suficientes.',
 })

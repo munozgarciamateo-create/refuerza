@@ -1,6 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { useAuthStore } from '../stores/auth.js'
-import { HOME_BY_ROLE, ROLES } from '../utils/constants.js'
+import { HOME_BY_ROLE, HTTP_STATUS, ROLES } from '../utils/constants.js'
 
 const routes = [
   {
@@ -21,6 +21,13 @@ const routes = [
     component: () => import('../views/StudentTopicsView.vue'),
     meta: { role: ROLES.STUDENT },
   },
+  {
+    path: '/practica/:id(\\d+)',
+    name: 'practica',
+    component: () => import('../views/PracticeView.vue'),
+    props: true,
+    meta: { role: ROLES.STUDENT },
+  },
   // La raíz y cualquier ruta desconocida se resuelven en la guardia según la sesión.
   { path: '/:pathMatch(.*)*', name: 'inicio', component: { render: () => null } },
 ]
@@ -31,14 +38,17 @@ const router = createRouter({
 })
 
 // Si hay token pero no usuario (p. ej. tras recargar), se pide a /auth/me.
-// Un token rechazado cierra la sesión.
-async function restoreSession(auth) {
+// Solo un 401 cierra la sesión: con mala señal o un error del servidor se conserva
+// el token y App.vue ofrece reintentar (RNF-03).
+async function restoreSession(auth, to) {
   const necesitaUsuario = Boolean(auth.token) && !auth.user
   if (!necesitaUsuario) return
   try {
     await auth.loadMe()
-  } catch {
-    auth.logout()
+  } catch (error) {
+    const esTokenRechazado = error.response?.status === HTTP_STATUS.UNAUTHORIZED
+    if (esTokenRechazado) auth.logout()
+    else auth.esperarConexion(to.fullPath)
   }
 }
 
@@ -52,7 +62,8 @@ function homeFor(auth) {
 
 router.beforeEach(async (to) => {
   const auth = useAuthStore()
-  await restoreSession(auth)
+  await restoreSession(auth, to)
+  if (auth.sinConexion) return false
 
   if (!auth.estaAutenticado) {
     return to.meta.isPublic ? true : { name: 'login' }

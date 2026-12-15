@@ -32,6 +32,14 @@ async function navigate(user, path) {
   return router.currentRoute.value.name
 }
 
+// La navegación se detiene, así que no se espera a router.isReady().
+async function navigateWithoutSignal(path) {
+  setActivePinia(createPinia())
+  const { default: router } = await import('../src/router/index.js')
+  await router.push(path)
+  return router.currentRoute.value.name
+}
+
 describe('guardias del router', () => {
   it('sin sesión, /temas lleva a login', async () => {
     expect(await navigate(null, '/temas')).toBe('login')
@@ -58,6 +66,22 @@ describe('guardias del router', () => {
     expect(await navigate(TEACHER, '/docente')).toBe('docente')
   })
 
+  it('un estudiante entra a /practica/:id', async () => {
+    expect(await navigate(STUDENT, '/practica/9')).toBe('practica')
+  })
+
+  it('un docente no entra a /practica/:id: va a su panel', async () => {
+    expect(await navigate(TEACHER, '/practica/9')).toBe('docente')
+  })
+
+  it('sin sesión, /practica/:id lleva a login', async () => {
+    expect(await navigate(null, '/practica/9')).toBe('login')
+  })
+
+  it('un id que no es un número lleva a los temas', async () => {
+    expect(await navigate(STUDENT, '/practica/abc')).toBe('temas')
+  })
+
   it('con sesión, /login y la raíz llevan a su pantalla', async () => {
     expect(await navigate(STUDENT, '/login')).toBe('temas')
     expect(await navigate(TEACHER, '/')).toBe('docente')
@@ -69,5 +93,21 @@ describe('guardias del router', () => {
 
     expect(await navigate(null, '/temas')).toBe('login')
     expect(sessionStorage.getItem(TOKEN_STORAGE_KEY)).toBeNull()
+  })
+
+  it.each([
+    ['un error de red', new Error('Network Error')],
+    ['un error 500', { response: { status: 500 } }],
+  ])('%s en /auth/me no cierra la sesión: conserva el token y la ruta pedida', async (_caso, error) => {
+    sessionStorage.setItem(TOKEN_STORAGE_KEY, 'token.de.prueba')
+    apiMock.get.mockRejectedValue(error)
+
+    expect(await navigateWithoutSignal('/practica/9')).not.toBe('login')
+
+    const { useAuthStore } = await import('../src/stores/auth.js')
+    const auth = useAuthStore()
+    expect(sessionStorage.getItem(TOKEN_STORAGE_KEY)).toBe('token.de.prueba')
+    expect(auth.sinConexion).toBe(true)
+    expect(auth.rutaPendiente).toBe('/practica/9')
   })
 })
