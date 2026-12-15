@@ -4,8 +4,9 @@
 > o modificar cualquier servicio, modelo o endpoint. Si algo no está aquí, se pregunta
 > al equipo: no se asume.
 >
-> **Estado:** borrador del equipo. Las historias de usuario y las constantes deben
-> validarse con las entrevistas a docentes y estudiantes (Design Thinking) antes del Sprint 1.
+> **Estado:** las historias de usuario se validaron con el Informe de Design Thinking
+> (entrevistas hipotéticas a 10 estudiantes). Falta confirmar con el docente, en el Sprint 1,
+> el umbral de 60 % y el aviso "Esta práctica no afecta tu nota".
 
 ## 1. Problema y propuesta
 
@@ -71,7 +72,7 @@ No se guardan: fecha de nacimiento, CI, dirección, teléfono, correo ni foto de
 | statement | texto | enunciado, 10–500 caracteres |
 | options | texto (JSON) | arreglo de exactamente `OPTIONS_PER_EXERCISE` textos no vacíos y distintos |
 | correct_option | entero | índice 0..`OPTIONS_PER_EXERCISE - 1` |
-| explanation | texto | retroalimentación que ve el estudiante después de responder, 10–500 caracteres |
+| explanation | texto | retroalimentación que ve el estudiante después de responder, 10–120 caracteres (unas 3 líneas cortas en el celular) |
 | status | texto | `draft` \| `published` \| `archived` |
 | created_by | entero | FK a `users` (rol `teacher`) |
 | created_at / updated_at | fecha-hora | automáticos |
@@ -109,13 +110,15 @@ números sueltos en la lógica.**
 
 | Constante | Valor | Uso |
 |---|---|---|
-| `MIN_LEVEL` / `MAX_LEVEL` | `1` / `3` | Niveles de dificultad (1 básico, 2 intermedio, 3 avanzado) |
+| `MIN_LEVEL` / `MAX_LEVEL` | `1` / `3` | Niveles de dificultad (ver `LEVEL_LABELS`) |
+| `LEVEL_LABELS` | `1` Básico, `2` Intermedio, `3` Avanzado | Nombre del nivel para mostrarlo con palabras, no con números ("nivel 2" no se entendía) |
 | `OPTIONS_PER_EXERCISE` | `4` | Opciones de cada ejercicio (opción múltiple) |
-| `PRACTICE_SESSION_SIZE` | `10` | Preguntas por sesión |
+| `PRACTICE_SESSION_SIZE` | `6` | Preguntas por sesión (una sesión más corta aburre menos; Design Thinking) |
 | `MIN_PUBLISHED_TO_PRACTICE` | `5` | Ejercicios publicados mínimos en un tema para poder practicarlo |
 | `STREAK_TO_LEVEL_UP` | `3` | Aciertos seguidos para subir de nivel (RN-07) |
 | `STREAK_TO_LEVEL_DOWN` | `2` | Errores seguidos para bajar de nivel (RN-07) |
 | `REINFORCEMENT_THRESHOLD_PERCENT` | `60` | Por debajo de este % de aciertos la sesión marca "necesita refuerzo" |
+| `EXPLANATION_MAX_LENGTH` | `120` | Largo máximo de la explicación: unas 3 líneas cortas en un celular (~40 caracteres por línea con letra de 16 px) |
 | `MIN_PASSWORD_LENGTH` | `8` | Contraseñas (también las de la semilla: `SEED_*_PASSWORD`) |
 | `MIN_JWT_SECRET_LENGTH` | `32` | Largo mínimo de `JWT_SECRET`; si es menor, el servidor no arranca |
 | `MAX_JWT_EXPIRES_IN_SECONDS` | `7200` (2 h) | Duración máxima del token (RNF-01); `JWT_EXPIRES_IN` mayor impide arrancar |
@@ -130,7 +133,7 @@ números sueltos en la lógica.**
 | ID | Regla | Error esperado |
 |---|---|---|
 | RN-01 | Solo un `teacher` crea cuentas `student`, y solo en **sus** cursos. El `username` es único. Los datos del estudiante se limitan a nombre + inicial y `username`. | 403 / 409 / 400 |
-| RN-02 | Un ejercicio es válido si: tema existente, nivel en rango, enunciado y explicación de 10–500 caracteres, exactamente `OPTIONS_PER_EXERCISE` opciones no vacías y distintas, `correct_option` dentro del rango. | 400 / 404 |
+| RN-02 | Un ejercicio es válido si: tema existente, nivel en rango, enunciado de 10–500 caracteres, explicación de 10–`EXPLANATION_MAX_LENGTH` (120) caracteres, exactamente `OPTIONS_PER_EXERCISE` opciones no vacías y distintas, `correct_option` dentro del rango. | 400 / 404 |
 | RN-03 | Estados de ejercicio: `draft → published → archived`. Solo se edita en `draft`. Solo los `published` aparecen en la práctica. `archived` es final. Cualquier otra transición → 409. | 409 |
 | RN-04 | Para iniciar una sesión, el tema debe tener al menos `MIN_PUBLISHED_TO_PRACTICE` ejercicios publicados. Un estudiante tiene como máximo **una** sesión `in_progress` por tema. El nivel inicial es el `final_level` de su última sesión completada en ese tema, o `MIN_LEVEL` si no tiene. | 409 / 404 |
 | RN-05 | **Siguiente pregunta:** un ejercicio `published` del tema, del `current_level`, que no se haya usado en la sesión. Si no queda ninguno en ese nivel, se usa el nivel más cercano disponible. La respuesta **nunca** incluye `correct_option` ni `explanation`. Si ya hay una pregunta pendiente, se devuelve la misma (no se "salta" preguntas pidiendo otra). | 409 si la sesión no está `in_progress` |
@@ -161,12 +164,15 @@ stateDiagram-v2
     state "Sesión de práctica" as S {
         [*] --> in_progress: student inicia (RN-04)
         in_progress --> in_progress: pide pregunta (RN-05) / responde (RN-06, RN-07)
-        in_progress --> completed: 10 respuestas o sin ejercicios (RN-08)
+        in_progress --> completed: 6 respuestas o sin ejercicios (RN-08)
         completed --> [*]
     }
 ```
 
-## 7. Historias de usuario (Product Backlog — borrador)
+## 7. Historias de usuario (Product Backlog)
+
+> Validadas con el Informe de Design Thinking (entrevistas hipotéticas a 10 estudiantes).
+> El umbral de 60 % falta confirmarlo con el docente.
 
 Prioridad MoSCoW. **Sprint 1 = HU-01, HU-02 y HU-03** (el incremento pequeño que pide el proyecto).
 
@@ -181,7 +187,9 @@ Como **estudiante**, quiero practicar un tema y saber al instante si acerté y p
 - Dado un tema con al menos 5 ejercicios publicados, cuando inicio práctica, entonces recibo la primera pregunta **sin** la respuesta correcta.
 - Cuando respondo, entonces veo si acerté, cuál era la correcta y la explicación.
 - No puedo responder dos veces la misma pregunta ni pedir otra pregunta para saltarme una.
-- Al responder 10 preguntas veo mi resumen: aciertos, porcentaje y nivel alcanzado.
+- Al responder 6 preguntas veo mi resumen: aciertos, porcentaje y nivel alcanzado.
+- Al terminar, puedo seguir practicando con una sesión nueva.
+- La pantalla de temas muestra el aviso: **Esta práctica no afecta tu nota**.
 
 ### HU-03 Ver quién necesita refuerzo — *Must* — Sprint 1
 Como **docente**, quiero ver por estudiante y por tema el porcentaje de aciertos y una alerta de "necesita refuerzo", para dedicar mi tiempo a quienes más lo necesitan.
@@ -193,7 +201,7 @@ Como **docente**, quiero ver por estudiante y por tema el porcentaje de aciertos
 Como **estudiante**, quiero que la dificultad suba cuando acierto seguido y baje cuando fallo, para practicar a mi nivel. (RN-07)
 
 ### HU-05 Crear y publicar ejercicios — *Should* — Sprint 2
-Como **docente**, quiero crear ejercicios en borrador, revisarlos y publicarlos, para adaptar la práctica a lo que avanzo en clase. (RN-02, RN-03)
+Como **docente**, quiero crear ejercicios sin publicar (`draft`), revisarlos y publicarlos, para adaptar la práctica a lo que avanzo en clase. (RN-02, RN-03)
 
 ### HU-06 Crear cuentas de mis estudiantes — *Should* — Sprint 2
 Como **docente**, quiero crear las cuentas de mis estudiantes con nombre + inicial y un usuario, para que puedan entrar sin usar correo personal. (RN-01)
@@ -204,7 +212,16 @@ Como **estudiante**, quiero ver mi porcentaje de aciertos por tema en el tiempo,
 ### HU-08 Observaciones privadas cifradas — *Could* — Sprint 3
 Como **docente**, quiero anotar observaciones privadas de un estudiante, guardadas cifradas, para dar seguimiento sin exponer datos de un menor. (RN-10)
 
-## 8. Requisitos no funcionales (borrador; validar con el colegio)
+### HU-09 Reiniciar la contraseña de un estudiante — *Should* — Sprint 2
+Como **docente**, quiero reiniciar la contraseña de un estudiante de mi curso, para que pueda volver a entrar si la olvidó, sin pedirle un correo. (RN-01, RN-09)
+- Dado un estudiante de mi curso, cuando reinicio su contraseña, entonces pongo una contraseña temporal y se la entrego en clase.
+- Dado un estudiante de otro curso, cuando intento reiniciar su contraseña, entonces recibo 403 y no cambia nada.
+- Dada una contraseña temporal de menos de `MIN_PASSWORD_LENGTH` (8) caracteres, cuando la guardo, entonces veo un error 400.
+- Dado un reinicio exitoso, cuando el estudiante inicia sesión, entonces la contraseña anterior ya no sirve y la nueva sí.
+- La contraseña nueva se guarda solo con bcrypt: nunca se devuelve en la respuesta ni se escribe en los logs.
+- En ningún paso se le pide correo al estudiante.
+
+## 8. Requisitos no funcionales
 
 | ID | Requisito |
 |---|---|

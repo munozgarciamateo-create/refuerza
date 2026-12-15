@@ -6,6 +6,9 @@ const {
   MIN_LEVEL,
   MAX_LEVEL,
   OPTIONS_PER_EXERCISE,
+  EXERCISE_TEXT_MIN_LENGTH,
+  EXERCISE_TEXT_MAX_LENGTH,
+  EXPLANATION_MAX_LENGTH,
   ROLES,
   EXERCISE_STATUS,
   SESSION_STATUS,
@@ -18,8 +21,6 @@ const SEED_PASSWORDS = {
 const TABLES = ['users', 'courses', 'topics', 'exercises', 'practice_sessions', 'attempts']
 const SEEDED_TOPICS = ['Fracciones', 'Ecuaciones lineales']
 const EXERCISES_PER_LEVEL = 5
-const MIN_TEXT_LENGTH = 10
-const MAX_TEXT_LENGTH = 500
 
 function countRows(db, table) {
   return db.prepare(`SELECT COUNT(*) AS count FROM ${table}`).get().count
@@ -127,9 +128,13 @@ describe('db: semilla ficticia', () => {
       expect(opcionesNoVacias).toBe(true)
       expect(exercise.correct_option).toBeGreaterThanOrEqual(0)
       expect(exercise.correct_option).toBeLessThan(OPTIONS_PER_EXERCISE)
-      for (const text of [exercise.statement, exercise.explanation]) {
-        expect(text.length).toBeGreaterThanOrEqual(MIN_TEXT_LENGTH)
-        expect(text.length).toBeLessThanOrEqual(MAX_TEXT_LENGTH)
+      const textLimits = [
+        [exercise.statement, EXERCISE_TEXT_MAX_LENGTH],
+        [exercise.explanation, EXPLANATION_MAX_LENGTH],
+      ]
+      for (const [text, maxLength] of textLimits) {
+        expect(text.trim().length).toBeGreaterThanOrEqual(EXERCISE_TEXT_MIN_LENGTH)
+        expect(text.trim().length).toBeLessThanOrEqual(maxLength)
       }
     }
   })

@@ -10,6 +10,14 @@ const {
   clampLevel,
 } = require('../src/utils/validators')
 const { ValidationError } = require('../src/utils/errors')
+const {
+  MIN_LEVEL,
+  MAX_LEVEL,
+  EXERCISE_TEXT_MIN_LENGTH,
+  EXERCISE_TEXT_MAX_LENGTH,
+  EXPLANATION_MAX_LENGTH,
+  LEVEL_LABELS,
+} = require('../src/utils/constants')
 
 // Ejercicio ficticio válido; cada prueba cambia solo lo que necesita.
 function buildExercise(overrides = {}) {
@@ -47,17 +55,32 @@ describe('isValidLevel', () => {
   it.each([0, 4, 1.5, '2'])('%j es inválido', (value) => expect(isValidLevel(value)).toBe(false))
 })
 
+describe('LEVEL_LABELS (nivel con palabras)', () => {
+  it('tiene una etiqueta para cada nivel válido', () => {
+    const levels = Object.keys(LEVEL_LABELS).map(Number)
+    expect(levels).toHaveLength(MAX_LEVEL - MIN_LEVEL + 1)
+    expect(levels.every(isValidLevel)).toBe(true)
+  })
+
+  it('1 Básico, 2 Intermedio, 3 Avanzado', () => {
+    expect(LEVEL_LABELS).toEqual({ 1: 'Básico', 2: 'Intermedio', 3: 'Avanzado' })
+  })
+})
+
 describe('validateExercise (RN-02)', () => {
   it('un ejercicio válido no tiene errores', () => {
     expect(validateExercise(buildExercise())).toEqual([])
   })
 
-  describe.each(['statement', 'explanation'])('%s: límites de longitud', (field) => {
-    it.each([10, 500])('%i caracteres → válido', (length) => {
+  describe.each([
+    ['statement', EXERCISE_TEXT_MAX_LENGTH],
+    ['explanation', EXPLANATION_MAX_LENGTH],
+  ])('%s: límites de longitud (máx. %i)', (field, maxLength) => {
+    it.each([EXERCISE_TEXT_MIN_LENGTH, maxLength])('%i caracteres → válido', (length) => {
       expect(fieldsWithErrors(buildExercise({ [field]: 'a'.repeat(length) }))).toEqual([])
     })
 
-    it.each([9, 501])('%i caracteres → inválido', (length) => {
+    it.each([EXERCISE_TEXT_MIN_LENGTH - 1, maxLength + 1])('%i caracteres → inválido', (length) => {
       expect(fieldsWithErrors(buildExercise({ [field]: 'a'.repeat(length) }))).toEqual([field])
     })
 

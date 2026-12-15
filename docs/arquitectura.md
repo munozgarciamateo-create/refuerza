@@ -8,8 +8,8 @@
 > (Sprint 1, Sprint 2 o Parte 2 del taller). Reglas de negocio (RN-xx) en
 > [`dominio.md`](dominio.md); rutas en [`api.md`](api.md).
 >
-> Las historias de usuario (HU-xx) son un **borrador**: faltan las entrevistas con docentes y
-> estudiantes. Lo que aquí depende de ellas puede cambiar.
+> Las historias de usuario (HU-xx) se validaron con el Informe de Design Thinking (entrevistas
+> hipotéticas a 10 estudiantes). Falta confirmar con el docente el umbral de 60 %.
 
 ## 1. Nivel 1 — Contexto: quién usa Refuerza
 
