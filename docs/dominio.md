@@ -153,7 +153,7 @@ números sueltos en la lógica.**
 | RN-04 | Para iniciar una sesión, el tema debe tener al menos `MIN_PUBLISHED_TO_PRACTICE` ejercicios publicados. Un estudiante tiene como máximo **una** sesión `in_progress` por tema. El nivel inicial es el `final_level` de su última sesión completada en ese tema, o `MIN_LEVEL` si no tiene. | 409 / 404 |
 | RN-05 | **Siguiente pregunta:** un ejercicio `published` del tema, del `current_level`, que no se haya usado en la sesión. Si no queda ninguno en ese nivel, se usa el nivel más cercano disponible. La respuesta **nunca** incluye `correct_option` ni `explanation`. Si ya hay una pregunta pendiente, se devuelve la misma (no se "salta" preguntas pidiendo otra). | 409 si la sesión no está `in_progress` |
 | RN-06 | **Responder:** solo el dueño de la sesión, solo la pregunta pendiente (`current_exercise_id`) y solo una vez. La respuesta devuelve `isCorrect`, `correctOption` y `explanation`. El intento es **inmutable**. | 403 / 409 / 400 |
-| RN-07 | **Adaptación de dificultad:** `STREAK_TO_LEVEL_UP` aciertos seguidos → sube un nivel (máx. `MAX_LEVEL`); `STREAK_TO_LEVEL_DOWN` errores seguidos → baja un nivel (mín. `MIN_LEVEL`). Al cambiar de nivel, las dos rachas vuelven a 0. *(Se implementa en la Parte 2 del taller con `/tdd`; en la Parte 1 el nivel se mantiene fijo.)* | — |
+| RN-07 | **Adaptación de dificultad:** `STREAK_TO_LEVEL_UP` aciertos seguidos → sube un nivel (máx. `MAX_LEVEL`); `STREAK_TO_LEVEL_DOWN` errores seguidos → baja un nivel (mín. `MIN_LEVEL`). Al cambiar de nivel, las dos rachas vuelven a 0. Un acierto corta la racha de errores y un error corta la de aciertos. Cuentan todas las respuestas de la sesión, también las de preguntas de otro nivel (RN-05) y la última, que puede cambiar el `final_level` (RN-08). Las rachas no pasan de una sesión a otra. | — |
 | RN-08 | Al crear la sesión se guarda su total de preguntas: el mínimo entre `PRACTICE_SESSION_SIZE` y los ejercicios publicados del tema. La sesión pasa a `completed` al responder ese total o cuando no quedan ejercicios disponibles (por ejemplo, si se archivaron). Se guarda `final_level` y `needs_reinforcement = (aciertos / respondidas × 100) < REINFORCEMENT_THRESHOLD_PERCENT`. | — |
 | RN-09 | **Anti-IDOR:** un `student` solo ve sus sesiones y su progreso; un `teacher` solo ve estudiantes de **sus** cursos. Acceso a recurso ajeno → 403. | 403 |
 | RN-10 | **Protección de menores:** solo datos ficticios en desarrollo y pruebas; la API nunca devuelve `password_hash`; los logs no registran respuestas ni nombres de estudiantes; las observaciones privadas del docente sobre un estudiante se guardan cifradas (AES-256-GCM) y solo las lee quien las escribió. | — |
@@ -215,6 +215,12 @@ Como **docente**, quiero ver por estudiante y por tema el porcentaje de aciertos
 
 ### HU-04 Dificultad adaptativa — *Must* — Sprint 2 (Parte 2 del taller, con `/tdd`)
 Como **estudiante**, quiero que la dificultad suba cuando acierto seguido y baje cuando fallo, para practicar a mi nivel. (RN-07)
+- Dados 3 aciertos seguidos, cuando respondo el tercero, entonces subo un nivel y la siguiente pregunta es de ese nivel (si quedan, RN-05).
+- Dados 2 errores seguidos, cuando respondo el segundo, entonces bajo un nivel.
+- En Avanzado no subo más y en Básico no bajo más.
+- Veo mi nivel actual con palabras (`LEVEL_LABELS`) en cada pregunta, aunque la pregunta sea de otro nivel.
+- Cuando mi nivel cambia, veo un aviso junto a la explicación, con un tono amable si bajé.
+- Si mi última respuesta completa una racha, también cambia mi nivel final, y la próxima práctica del tema empieza ahí.
 
 ### HU-05 Crear y publicar ejercicios — *Should* — Sprint 2
 Como **docente**, quiero crear ejercicios sin publicar (`draft`), revisarlos y publicarlos, para adaptar la práctica a lo que avanzo en clase. (RN-02, RN-03)

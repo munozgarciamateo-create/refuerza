@@ -37,6 +37,7 @@ Lo que queremos lograr:
 - **Las reglas de la app:** por ejemplo, cuántas preguntas tiene una práctica o cuándo un estudiante necesita ayuda.
 - **El inicio de sesión:** que cada persona entre con su usuario y vea solo lo que le toca según sea estudiante o profesor.
 - **La práctica:** empezar una práctica, recibir una pregunta, responderla y ver si acertó, con la explicación.
+- **La dificultad que se adapta:** que el nivel suba o baje según cómo responde el estudiante.
 - **El panel del profesor:** ver a sus estudiantes y saber quién necesita refuerzo.
 - **Las pantallas:** inicio de sesión, temas, práctica, resumen y panel del profesor.
 - **La seguridad:** que no se pueda entrar con una sesión falsa ni ver datos de otros.
@@ -45,7 +46,6 @@ Lo que queremos lograr:
 
 ### Lo que no vamos a probar por ahora
 
-- **Que la dificultad cambie según cómo le va al estudiante:** todavía no la construimos; la probaremos en el siguiente sprint.
 - **Crear ejercicios, crear cuentas de estudiantes y otras funciones:** están planeadas para más adelante.
 - **Muchísimos usuarios al mismo tiempo:** es un proyecto académico, no lo necesitamos.
 - **Datos reales de estudiantes:** nunca. Todas las pruebas usan datos inventados para cuidar a los menores.
@@ -63,6 +63,8 @@ Revisamos funciones sueltas, sin abrir la app completa.
 
 - **Ya está hecho:** las validaciones (por ejemplo, que una respuesta sea una opción válida), el cálculo
   del porcentaje de aciertos, cuándo un estudiante necesita ayuda, las reglas de la base de datos y la lógica de iniciar sesión, de practicar y de ver el progreso.
+- **Ya está hecho (HU-04, RN-07):** `difficulty.service.test.js` revisa cuándo sube o baja el nivel, justo antes y
+  justo en el límite, y los topes; `practice.service.test.js`, que el nivel nuevo se use en la siguiente pregunta y en la próxima práctica.
 
 Cada prueba usa una base de datos de prueba que se crea y se borra sola, así ninguna prueba afecta a otra.
 
@@ -98,6 +100,10 @@ Se prueban con Vitest y `@vue/test-utils` en `frontend/tests/`, sin llamadas rea
     el total real (por ejemplo, 5 de 5); una práctica terminada (409) lleva al resumen; los errores se muestran
     sin detalles técnicos y un texto con HTML se muestra como texto (R-11).
   - `practice.utils.test.js`: orden de las materias, letras de las opciones y porcentaje redondeado.
+- **Ya está hecho (HU-04, dificultad adaptativa):**
+  - `PracticeView.test.js`: se ve el nivel del estudiante aunque la pregunta sea de otro nivel; al subir o bajar sale
+    un aviso, también en la última respuesta; si el nivel no cambia, no hay aviso.
+  - `practice.utils.test.js`: el texto del aviso al subir y al bajar.
 - **Ya está hecho (mala señal, RNF-03):**
   - `router.test.js` y `App.test.js`: si al recargar no hay internet o el servidor falla, la sesión no se cierra;
     se ve "Sin conexión. Revisa tu internet e intenta de nuevo." y "Reintentar" vuelve a la misma pantalla.
@@ -125,7 +131,7 @@ Se prueban con Vitest y `@vue/test-utils` en `frontend/tests/`, sin llamadas rea
 
 Para las funciones nuevas, primero escribimos la prueba, comprobamos que falla y recién después
 escribimos el código. Así sabemos que la prueba de verdad revisa algo.
-La primera vez lo haremos con la dificultad que se adapta al estudiante.
+Así hicimos la dificultad que se adapta al estudiante (HU-04).
 
 ### 4.5 Pruebas de seguridad
 
@@ -275,17 +281,29 @@ y **Falta** quiere decir que la vamos a hacer más adelante.
 | 64 | Que las fechas del panel salgan en hora de Bolivia | Una práctica hecha de noche aparece con el día correcto | Sí |
 | 65 | Que el panel muestre solo el nombre del estudiante | No aparece ningún otro dato suyo, y un nombre con código se ve como texto | Sí |
 
-### 6.10 Observaciones privadas del profesor
+### 6.10 Dificultad que se adapta
 
 | # | Qué revisamos | Qué debería pasar | ¿Ya está? |
 |---|---------------|-------------------|-----------|
-| 66 | Que el profesor escriba una observación y la vea en el detalle del estudiante | Aparece primera, con su fecha | Sí |
-| 67 | Que el texto no se pueda leer en la base de datos | En la base solo está cifrado, y dos textos iguales se guardan distintos | Sí |
-| 68 | Que nadie más las lea ni las escriba | Otro profesor o un estudiante no pasan (403) y no se guarda nada | Sí |
-| 69 | Que no se acepten observaciones vacías o demasiado largas | Se rechazan; el máximo es 500 caracteres | Sí |
-| 70 | Que se note si alguien cambió una observación en la base | No se muestra un texto falso: sale un error general, sin detalles | Sí |
-| 71 | Que la app no encienda sin una clave de cifrado válida | Si falta o es corta, avisa cuál falta, sin mostrarla | Sí |
-| 72 | Que un error al guardar no borre lo escrito | El texto sigue en el campo y sale un mensaje simple | Sí |
+| 66 | Que el nivel suba con 3 aciertos seguidos | Con 2 no cambia; con 3 sube un nivel | Sí |
+| 67 | Que el nivel baje con 2 errores seguidos | Con 1 no cambia; con 2 baja un nivel | Sí |
+| 68 | Que alternar aciertos y errores no cambie el nivel | Se queda en el mismo nivel | Sí |
+| 69 | Que el nivel no se pase de los topes | No sube de Avanzado ni baja de Básico | Sí |
+| 70 | Que la siguiente pregunta use el nivel nuevo | Es del nivel nuevo y llega sin la respuesta | Sí |
+| 71 | Que la última respuesta también cuente | Cambia el nivel final, y la próxima práctica empieza ahí | Sí |
+| 72 | Que se vea el nivel actual y se avise cuando cambia | Muestra el nivel con palabras y un mensaje al subir o bajar | Sí |
 
-**En resumen:** son **72 pruebas**. **69 ya están hechas** y funcionan; las otras **3** (42, 44 y 50)
+### 6.11 Observaciones privadas del profesor
+
+| # | Qué revisamos | Qué debería pasar | ¿Ya está? |
+|---|---------------|-------------------|-----------|
+| 73 | Que el profesor escriba una observación y la vea en el detalle del estudiante | Aparece primera, con su fecha | Sí |
+| 74 | Que el texto no se pueda leer en la base de datos | En la base solo está cifrado, y dos textos iguales se guardan distintos | Sí |
+| 75 | Que nadie más las lea ni las escriba | Otro profesor o un estudiante no pasan (403) y no se guarda nada | Sí |
+| 76 | Que no se acepten observaciones vacías o demasiado largas | Se rechazan; el máximo es 500 caracteres | Sí |
+| 77 | Que se note si alguien cambió una observación en la base | No se muestra un texto falso: sale un error general, sin detalles | Sí |
+| 78 | Que la app no encienda sin una clave de cifrado válida | Si falta o es corta, avisa cuál falta, sin mostrarla | Sí |
+| 79 | Que un error al guardar no borre lo escrito | El texto sigue en el campo y sale un mensaje simple | Sí |
+
+**En resumen:** son **79 pruebas**. **76 ya están hechas** y funcionan; las otras **3** (42, 44 y 50)
 las haremos al completar las pruebas de seguridad y probar la app completa.

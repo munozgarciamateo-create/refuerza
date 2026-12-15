@@ -134,14 +134,32 @@ function setPendingExercise(sessionId, exerciseId) {
   )
 }
 
-function recordAnswer(sessionId, esCorrecta) {
+// Las rachas (RN-07) también son internas: no forman parte de Session.
+function findStreaks(sessionId) {
+  const row = db
+    .prepare('SELECT correct_streak, wrong_streak FROM practice_sessions WHERE id = ?')
+    .get(sessionId)
+  return row ? { correctStreak: row.correct_streak, wrongStreak: row.wrong_streak } : null
+}
+
+// difficulty: nivel y rachas que quedan después de esta respuesta (RN-07).
+function recordAnswer(sessionId, esCorrecta, difficulty) {
   db.prepare(
     `UPDATE practice_sessions
      SET answered_count = answered_count + 1,
          correct_count = correct_count + ?,
+         current_level = ?,
+         correct_streak = ?,
+         wrong_streak = ?,
          current_exercise_id = NULL
      WHERE id = ?`,
-  ).run(Number(esCorrecta), sessionId)
+  ).run(
+    Number(esCorrecta),
+    difficulty.level,
+    difficulty.correctStreak,
+    difficulty.wrongStreak,
+    sessionId,
+  )
 }
 
 // necesitaRefuerzo: true, false o null (sin respuestas).
@@ -167,6 +185,7 @@ module.exports = {
   insertSession,
   findPendingExerciseId,
   setPendingExercise,
+  findStreaks,
   recordAnswer,
   completeSession,
 }

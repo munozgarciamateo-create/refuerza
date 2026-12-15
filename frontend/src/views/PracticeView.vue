@@ -13,7 +13,7 @@ import {
   startOrResumeSession,
 } from '../services/practice.js'
 import { PRACTICE_ERRORS, START_ERRORS, messageForError } from '../utils/errorMessages.js'
-import { estaTerminada } from '../utils/practice.js'
+import { estaTerminada, levelChangeMessage } from '../utils/practice.js'
 
 const props = defineProps({
   id: { type: String, required: true },
@@ -24,6 +24,7 @@ const router = useRouter()
 const session = ref(null)
 const question = ref(null)
 const result = ref(null)
+const levelMessage = ref('')
 const estaCargando = ref(true)
 const estaEnviando = ref(false)
 const estaIniciando = ref(false)
@@ -85,6 +86,7 @@ async function answer(chosenOption) {
     const { exerciseId } = question.value
     const data = await sendAnswer(requestedId, { exerciseId, chosenOption })
     if (requestedId !== props.id) return
+    levelMessage.value = levelChangeMessage(session.value.currentLevel, data.session.currentLevel)
     result.value = data
     session.value = data.session
   } catch (error) {
@@ -162,6 +164,7 @@ watch(() => props.id, openPractice, { immediate: true })
       v-else-if="result"
       :question="question"
       :result="result"
+      :level-message="levelMessage"
       :es-ultima="estaTerminada(session)"
       @next="goNext"
     />
@@ -170,6 +173,7 @@ watch(() => props.id, openPractice, { immediate: true })
       v-else
       :key="question.exerciseId"
       :question="question"
+      :level="session.currentLevel"
       :esta-enviando="estaEnviando"
       :error-message="actionError"
       @answer="answer"

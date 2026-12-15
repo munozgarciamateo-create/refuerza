@@ -73,6 +73,7 @@ Para `teacher`: `{ "id": 1, "role": "teacher", "displayName": "Prof. Rosa Vargas
 ```
 `total` es el de la sesión (ver `Session`): en un tema con 5 ejercicios, la última es la "Pregunta 5 de 5".
 `level` es el del ejercicio; puede ser distinto de `currentLevel` si se agotó ese nivel (RN-05).
+La interfaz muestra `currentLevel`, el nivel del estudiante.
 
 `Session`:
 ```json
@@ -143,7 +144,7 @@ Solo temas con al menos `MIN_PUBLISHED_TO_PRACTICE` ejercicios publicados.
 | POST | `/practice-sessions` | student | Inicia sesión de práctica (RN-04) |
 | GET | `/practice-sessions/:id` | dueño (un `teacher` recibe 403; usa `/courses/:id/students/:studentId/practice-sessions`) | Estado/resumen de la sesión |
 | GET | `/practice-sessions/:id/next` | dueño | Pregunta actual o siguiente (RN-05) |
-| POST | `/practice-sessions/:id/answers` | dueño | Responde la pregunta pendiente (RN-06, RN-08) |
+| POST | `/practice-sessions/:id/answers` | dueño | Responde la pregunta pendiente (RN-06, RN-07, RN-08) |
 | GET | `/practice-sessions/mine` | student | Mis sesiones (`?topicId=` opcional) |
 
 Errores comunes de las rutas con `:id`, en este orden de revisión:
@@ -185,6 +186,10 @@ ejercicios publicados sin usar (en ese caso la sesión se completa en ese moment
   "explanation": "Se convierte 1/2 en 2/4 y se suma: 2/4 + 1/4 = 3/4.",
   "session": { ...Session } }
 ```
+`session.currentLevel` ya trae el nivel adaptado (RN-07): sube uno tras 3 aciertos seguidos y baja uno tras 2
+errores seguidos, siempre entre 1 y 3. La siguiente pregunta se elige con ese nivel. Las rachas son internas y no
+se devuelven. La última respuesta también puede cambiar el nivel, y `finalLevel` es el que queda después de ella.
+
 La sesión termina al llegar a `total` respuestas, o antes si ya no quedan ejercicios publicados sin usar.
 Entonces `session.status` es `completed` y trae `finalLevel` y `needsReinforcement`.
 

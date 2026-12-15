@@ -4,6 +4,9 @@ const app = require('../src/app')
 const {
   ROLES,
   MIN_LEVEL,
+  MAX_LEVEL,
+  STREAK_TO_LEVEL_UP,
+  STREAK_TO_LEVEL_DOWN,
   OPTIONS_PER_EXERCISE,
   PRACTICE_SESSION_SIZE,
   MIN_PUBLISHED_TO_PRACTICE,
@@ -227,7 +230,7 @@ describe('práctica completa (HU-02, RN-08)', () => {
       status: SESSION_STATUS.COMPLETED,
       answeredCount: PRACTICE_SESSION_SIZE,
       correctCount: PRACTICE_SESSION_SIZE,
-      finalLevel: MIN_LEVEL,
+      finalLevel: MAX_LEVEL,
       needsReinforcement: false,
       completedAt: expect.stringMatching(ISO_UTC),
     })
@@ -245,6 +248,40 @@ describe('práctica completa (HU-02, RN-08)', () => {
     await completeSession(first.id)
     const second = await startSession()
     expect(second.id).not.toBe(first.id)
+  })
+})
+
+describe('dificultad adaptativa (HU-04, RN-07)', () => {
+  const MIDDLE_LEVEL = MIN_LEVEL + 1
+
+  async function answerMany(sessionId, acierta, times) {
+    let last
+    for (let i = 0; i < times; i += 1) {
+      last = await answerNext(sessionId, acierta)
+    }
+    return last.body.session
+  }
+
+  it('sube tras 3 aciertos seguidos y baja tras 2 errores seguidos', async () => {
+    const { id } = await startSession()
+    expect((await answerMany(id, true, STREAK_TO_LEVEL_UP)).currentLevel).toBe(MIDDLE_LEVEL)
+    expect((await answerMany(id, false, STREAK_TO_LEVEL_DOWN)).currentLevel).toBe(MIN_LEVEL)
+  })
+
+  it('al subir, la pregunta nueva es del nivel nuevo y llega sin la respuesta (R-09)', async () => {
+    const { id } = await startSession()
+    await answerMany(id, true, STREAK_TO_LEVEL_UP)
+    const question = await nextQuestion(id)
+    expect(question.level).toBe(MIDDLE_LEVEL)
+    expect(Object.keys(question).sort()).toEqual(
+      ['exerciseId', 'level', 'number', 'options', 'statement', 'topicId', 'total'],
+    )
+  })
+
+  it('las rachas son internas: la sesión trae solo los campos del contrato', async () => {
+    const session = await startSession()
+    const updated = await answerMany(session.id, true, STREAK_TO_LEVEL_UP)
+    expect(Object.keys(updated).sort()).toEqual(Object.keys(session).sort())
   })
 })
 
