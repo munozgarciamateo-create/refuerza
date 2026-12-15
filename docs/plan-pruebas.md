@@ -79,12 +79,23 @@ y que la respuesta sea la correcta.
 
 ### 4.3 Pruebas de las pantallas
 
-En el Sprint 1 revisaremos, por ejemplo:
+Se prueban con Vitest y `@vue/test-utils` en `frontend/tests/`, sin llamadas reales al servidor
+(axios se reemplaza por un doble de prueba) y solo con datos inventados.
 
-- que la explicación aparezca solo después de responder,
-- que el resumen muestre bien los aciertos y el porcentaje,
-- que en el panel del profesor aparezcan primero los estudiantes que necesitan ayuda,
-- que cada persona llegue a su pantalla según sea estudiante o profesor.
+- **Ya está hecho (HU-01b, inicio de sesión):**
+  - `auth.store.test.js`: entrar guarda la sesión solo en `sessionStorage` (no en `localStorage`) y solo el
+    token; un 401 no guarda nada; "Salir" borra todo; al recargar, el usuario se recupera con `/auth/me`.
+  - `api.test.js`: cada pedido lleva `Authorization: Bearer`; un 401 con sesión la cierra y vuelve al inicio
+    de sesión, pero el 401 del login no (así se ve "Credenciales inválidas").
+  - `router.test.js`: sin sesión se va al inicio de sesión; el estudiante no entra a `/docente` ni el
+    profesor a `/temas`; cada uno llega a su pantalla; un token rechazado cierra la sesión.
+  - `LoginView.test.js`: muestra "Credenciales inválidas" (401) y "Demasiados intentos. Espera unos
+    minutos." (429); un error de red muestra un mensaje simple sin detalles técnicos; un texto con HTML se
+    muestra como texto (R-11); al entrar, cada rol llega a su pantalla.
+- **En el Sprint 1 revisaremos además:**
+  - que la explicación aparezca solo después de responder,
+  - que el resumen muestre bien los aciertos y el porcentaje,
+  - que en el panel del profesor aparezcan primero los estudiantes que necesitan ayuda.
 
 ### 4.4 Primero la prueba, después el código (TDD)
 
@@ -217,12 +228,16 @@ y **Falta** quiere decir que la vamos a hacer más adelante.
 
 | # | Qué revisamos | Qué debería pasar | ¿Ya está? |
 |---|---------------|-------------------|-----------|
-| 45 | Que cada persona llegue a su pantalla | El estudiante ve sus temas y el profesor su panel | Falta |
-| 46 | Que sin iniciar sesión te mande a iniciar sesión | Aparece la pantalla de inicio de sesión | Falta |
+| 45 | Que cada persona llegue a su pantalla | El estudiante ve sus temas y el profesor su panel | Sí |
+| 46 | Que sin iniciar sesión te mande a iniciar sesión | Aparece la pantalla de inicio de sesión | Sí |
 | 47 | Que la explicación aparezca después de responder | Antes de contestar no se ve; después, sí | Falta |
 | 48 | Que el resumen final se vea bien | Muestra los aciertos, el porcentaje y el nivel | Falta |
 | 49 | Que el panel no dependa solo de colores | Cada estado también se dice con palabras | Falta |
 | 50 | Que toda la app funcione de principio a fin | El estudiante practica y el profesor ve su resultado | Falta |
+| 51 | Que la pantalla de ingreso explique el error sin detalles técnicos | Muestra "Credenciales inválidas" o "Demasiados intentos", y si no hay internet, un mensaje simple | Sí |
+| 52 | Que en las pantallas un estudiante no entre a lo del profesor ni al revés | Cada uno vuelve a su propia pantalla | Sí |
+| 53 | Que la sesión no quede abierta en un celular prestado | Se guarda solo mientras la pestaña está abierta, y "Salir" la borra | Sí |
+| 54 | Que una sesión vencida te devuelva al inicio de sesión | Se cierra la sesión y aparece la pantalla de inicio de sesión | Sí |
 
-**En resumen:** son **50 pruebas**. **24 ya están hechas** y funcionan; las otras **26** las
-haremos cuando construyamos el inicio de sesión, la práctica, el panel del profesor y las pantallas.
+**En resumen:** son **54 pruebas**. **30 ya están hechas** y funcionan; las otras **24** las
+haremos cuando construyamos la práctica, el panel del profesor y el resto de las pantallas.
