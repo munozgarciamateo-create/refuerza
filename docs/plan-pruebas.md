@@ -62,8 +62,7 @@ Al lado de cada punto indicamos si **ya está hecho** o **cuándo** lo vamos a h
 Revisamos funciones sueltas, sin abrir la app completa.
 
 - **Ya está hecho:** las validaciones (por ejemplo, que una respuesta sea una opción válida), el cálculo
-  del porcentaje de aciertos, cuándo un estudiante necesita ayuda, las reglas de la base de datos y la lógica de iniciar sesión y de practicar.
-- **En el Sprint 1:** la lógica de ver el progreso.
+  del porcentaje de aciertos, cuándo un estudiante necesita ayuda, las reglas de la base de datos y la lógica de iniciar sesión, de practicar y de ver el progreso.
 
 Cada prueba usa una base de datos de prueba que se crea y se borra sola, así ninguna prueba afecta a otra.
 
@@ -74,8 +73,7 @@ y que la respuesta sea la correcta.
 
 - **Ya está hecho:** que no se pueda entrar sin sesión o con una sesión falsa o vencida, que un estudiante
   no entre a lo del profesor, que los errores se muestren bien y que la app avise si la base de datos no responde. También iniciar sesión
-  y practicar: la pregunta llega sin la respuesta y nadie usa la práctica de otro.
-- **En el Sprint 1:** el panel del profesor, revisando que nadie vea datos de otros cursos.
+  y practicar: la pregunta llega sin la respuesta y nadie usa la práctica de otro. Y el panel del profesor: nadie ve datos de otros cursos.
 
 ### 4.3 Pruebas de las pantallas
 
@@ -104,8 +102,18 @@ Se prueban con Vitest y `@vue/test-utils` en `frontend/tests/`, sin llamadas rea
   - `router.test.js` y `App.test.js`: si al recargar no hay internet o el servidor falla, la sesión no se cierra;
     se ve "Sin conexión. Revisa tu internet e intenta de nuevo." y "Reintentar" vuelve a la misma pantalla.
     Solo un 401 cierra la sesión.
-- **En el Sprint 1 revisaremos además:**
-  - que en el panel del profesor aparezcan primero los estudiantes que necesitan ayuda.
+- **Ya está hecho (HU-03b, panel del profesor):**
+  - `TeacherHomeView.test.js`: lista de sus cursos; al elegir uno se abren sus estudiantes; sin cursos lo dice
+    con palabras; si no carga, "Reintentar" los vuelve a pedir.
+  - `CourseProgressView.test.js`: los que necesitan refuerzo salen primero y se dice en qué temas ("Necesita
+    refuerzo en Fracciones"); porcentaje y nivel por tema; "Sin práctica"; un 403 o 404 muestra un mensaje claro
+    y no cierra la sesión; si se cambia de curso, se ignora la respuesta vieja; un nombre con HTML se muestra
+    como texto (R-11) y no aparece ningún otro dato del estudiante (R-10).
+  - `StudentPracticesView.test.js`: tema, aciertos, porcentaje, nivel y fecha de cada práctica; prácticas en curso
+    y sin respuestas; un 403 muestra un mensaje claro y deja volver al curso.
+  - `progress.utils.test.js`: el estado lo decide la API (59,5 % se ve como 60 % y aun así necesita refuerzo) y
+    las fechas salen en hora de Bolivia.
+  - `router.test.js` y `api.test.js`: solo el profesor entra a las pantallas nuevas y un 403 no cierra la sesión.
 
 ### 4.4 Primero la prueba, después el código (TDD)
 
@@ -221,17 +229,17 @@ y **Falta** quiere decir que la vamos a hacer más adelante.
 
 | # | Qué revisamos | Qué debería pasar | ¿Ya está? |
 |---|---------------|-------------------|-----------|
-| 38 | Que el profesor vea solo sus cursos | No aparecen cursos de otros profesores | Falta |
-| 39 | Que vea primero a quién necesita ayuda | Los estudiantes con menos de 60 % salen arriba | Falta |
-| 40 | Que se vea quién no ha practicado | Aparece como "sin práctica" | Falta |
-| 41 | Que el estudiante no entre al panel | La app no deja pasar | Falta |
+| 38 | Que el profesor vea solo sus cursos | No aparecen cursos de otros profesores | Sí |
+| 39 | Que vea primero a quién necesita ayuda | Los estudiantes con menos de 60 % salen arriba | Sí |
+| 40 | Que se vea quién no ha practicado | Aparece como "sin práctica" | Sí |
+| 41 | Que el estudiante no entre al panel | La app no deja pasar | Sí |
 
 ### 6.8 Seguridad
 
 | # | Qué revisamos | Qué debería pasar | ¿Ya está? |
 |---|---------------|-------------------|-----------|
 | 42 | Que no se pueda entrar con una sesión falsa o vencida a la práctica ni al panel | La app no deja pasar | Falta |
-| 43 | Que nadie pueda ver ni cambiar datos de otra persona | La app no deja pasar | Falta |
+| 43 | Que nadie pueda ver ni cambiar datos de otra persona | La app no deja pasar | Sí |
 | 44 | Que no se pueda meter código dañino en los textos | Se rechaza o se guarda como texto normal, sin romper la app | Falta |
 
 ### 6.9 Pantallas
@@ -242,7 +250,7 @@ y **Falta** quiere decir que la vamos a hacer más adelante.
 | 46 | Que sin iniciar sesión te mande a iniciar sesión | Aparece la pantalla de inicio de sesión | Sí |
 | 47 | Que la explicación aparezca después de responder | Antes de contestar no se ve; después, sí | Sí |
 | 48 | Que el resumen final se vea bien | Muestra los aciertos, el porcentaje y el nivel | Sí |
-| 49 | Que el panel no dependa solo de colores | Cada estado también se dice con palabras | Falta |
+| 49 | Que el panel no dependa solo de colores | Cada estado también se dice con palabras | Sí |
 | 50 | Que toda la app funcione de principio a fin | El estudiante practica y el profesor ve su resultado | Falta |
 | 51 | Que la pantalla de ingreso explique el error sin detalles técnicos | Muestra "Credenciales inválidas" o "Demasiados intentos", y si no hay internet, un mensaje simple | Sí |
 | 52 | Que en las pantallas un estudiante no entre a lo del profesor ni al revés | Cada uno vuelve a su propia pantalla | Sí |
@@ -254,6 +262,11 @@ y **Falta** quiere decir que la vamos a hacer más adelante.
 | 58 | Que al recargar la página no se pierda la pregunta | Sale la misma pregunta; si la práctica ya terminó, sale el resumen | Sí |
 | 59 | Que un error en la práctica se entienda | Muestra un mensaje simple, sin detalles técnicos, y deja reintentar o volver a temas | Sí |
 | 60 | Que la mala señal no cierre la sesión | Muestra "Sin conexión" con el botón "Reintentar"; solo una sesión vencida vuelve al inicio de sesión | Sí |
+| 61 | Que el profesor vea en qué temas necesita refuerzo cada estudiante | Lo dice con palabras, con el porcentaje y el nivel de cada tema | Sí |
+| 62 | Que el profesor vea las prácticas de un estudiante | Muestra tema, aciertos, porcentaje, nivel y fecha; si está en curso, también lo dice | Sí |
+| 63 | Que pedir un curso o estudiante ajeno se entienda | Muestra "No tienes permiso para ver esta información.", deja volver y no cierra la sesión | Sí |
+| 64 | Que las fechas del panel salgan en hora de Bolivia | Una práctica hecha de noche aparece con el día correcto | Sí |
+| 65 | Que el panel muestre solo el nombre del estudiante | No aparece ningún otro dato suyo, y un nombre con código se ve como texto | Sí |
 
-**En resumen:** son **60 pruebas**. **51 ya están hechas** y funcionan; las otras **9** las
-haremos cuando construyamos el panel del profesor y probemos la app completa.
+**En resumen:** son **65 pruebas**. **62 ya están hechas** y funcionan; las otras **3** (42, 44 y 50)
+las haremos al completar las pruebas de seguridad y probar la app completa.
