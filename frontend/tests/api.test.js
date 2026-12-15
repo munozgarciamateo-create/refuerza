@@ -52,6 +52,14 @@ describe('services/api', () => {
     expect(onUnauthorized).toHaveBeenCalledTimes(1)
   })
 
+  it('un 403 no cierra la sesión: la vista muestra el mensaje', async () => {
+    sessionStorage.setItem(TOKEN_STORAGE_KEY, 'token.de.prueba')
+    respondWith(403, { error: 'No tienes permiso para esta acción' })
+
+    await expect(api.get('/courses/2/progress')).rejects.toMatchObject({ response: { status: 403 } })
+    expect(onUnauthorized).not.toHaveBeenCalled()
+  })
+
   it('el 401 del login no cierra sesión: la vista muestra "Credenciales inválidas"', async () => {
     respondWith(401, { error: 'Credenciales inválidas' })
 

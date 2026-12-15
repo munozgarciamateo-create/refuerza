@@ -15,6 +15,21 @@ const routes = [
     component: () => import('../views/TeacherHomeView.vue'),
     meta: { role: ROLES.TEACHER },
   },
+  // En la dirección van solo ids, nunca el nombre del estudiante (RN-10).
+  {
+    path: '/docente/cursos/:courseId(\\d+)',
+    name: 'curso',
+    component: () => import('../views/CourseProgressView.vue'),
+    props: true,
+    meta: { role: ROLES.TEACHER },
+  },
+  {
+    path: '/docente/cursos/:courseId(\\d+)/estudiantes/:studentId(\\d+)',
+    name: 'estudiante',
+    component: () => import('../views/StudentPracticesView.vue'),
+    props: true,
+    meta: { role: ROLES.TEACHER },
+  },
   {
     path: '/temas',
     name: 'temas',

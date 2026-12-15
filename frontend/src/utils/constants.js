@@ -49,11 +49,24 @@ export const SESSION_STATUS = Object.freeze({
   COMPLETED: 'completed',
 })
 
+// Estado de un estudiante en un tema. Lo decide la API: no se recalcula con el porcentaje.
+export const PROGRESS_STATUS = Object.freeze({
+  OK: 'ok',
+  NEEDS_REINFORCEMENT: 'needs_reinforcement',
+  NO_PRACTICE: 'no_practice',
+})
+
+// La API manda las fechas en UTC y la interfaz las muestra en hora de Bolivia (docs/api.md).
+export const DISPLAY_LOCALE = 'es-BO'
+export const DISPLAY_TIME_ZONE = 'America/La_Paz'
+
 export const MESSAGES = Object.freeze({
   INCOMPLETE_DATA: 'Escribe tu usuario y tu contraseña.',
   NO_CONNECTION: 'No pudimos conectarnos. Revisa tu internet e intenta de nuevo.',
   OFFLINE: 'Sin conexión. Revisa tu internet e intenta de nuevo.',
   UNEXPECTED: 'Algo salió mal. Intenta de nuevo.',
   PRACTICE_NOT_FOUND: 'No encontramos esta práctica.',
+  PANEL_FORBIDDEN: 'No tienes permiso para ver esta información.',
+  PANEL_NOT_FOUND: 'No encontramos esta información.',
   TOPIC_WITHOUT_EXERCISES: 'Este tema todavía no tiene ejercicios suficientes.',
 })

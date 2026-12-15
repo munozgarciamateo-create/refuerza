@@ -82,6 +82,20 @@ describe('guardias del router', () => {
     expect(await navigate(STUDENT, '/practica/abc')).toBe('temas')
   })
 
+  it.each([
+    ['/docente/cursos/1', 'curso'],
+    ['/docente/cursos/1/estudiantes/3', 'estudiante'],
+  ])('%s es solo para el docente', async (path, name) => {
+    expect(await navigate(null, path)).toBe('login')
+    expect(await navigate(STUDENT, path)).toBe('temas')
+    expect(await navigate(TEACHER, path)).toBe(name)
+  })
+
+  it('un curso o estudiante que no es un número lleva al panel', async () => {
+    expect(await navigate(TEACHER, '/docente/cursos/abc')).toBe('docente')
+    expect(await navigate(TEACHER, '/docente/cursos/1/estudiantes/abc')).toBe('docente')
+  })
+
   it('con sesión, /login y la raíz llevan a su pantalla', async () => {
     expect(await navigate(STUDENT, '/login')).toBe('temas')
     expect(await navigate(TEACHER, '/')).toBe('docente')
