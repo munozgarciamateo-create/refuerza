@@ -19,6 +19,8 @@ export default [
       eqeqeq: ['error', 'always'],
       'no-var': 'error',
       'prefer-const': 'error',
+      // R-11: los textos se muestran con {{ }}; v-html abriría la puerta a XSS.
+      'vue/no-v-html': 'error',
     },
   },
   {
