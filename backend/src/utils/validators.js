@@ -10,6 +10,13 @@ const {
   EXERCISE_TEXT_MAX_LENGTH,
   EXPLANATION_MAX_LENGTH,
   USERNAME_PATTERN,
+  USERNAME_MIN_LENGTH,
+  USERNAME_MAX_LENGTH,
+  DISPLAY_NAME_MIN_LENGTH,
+  DISPLAY_NAME_MAX_LENGTH,
+  STUDENT_DISPLAY_NAME_PATTERN,
+  MIN_PASSWORD_LENGTH,
+  MAX_PASSWORD_BYTES,
   PERCENT_SCALE,
 } = require('./constants')
 const { ValidationError } = require('./errors')
@@ -21,6 +28,9 @@ const OPTION_RANGE_MESSAGE = `Debe estar entre 0 y ${LAST_OPTION_INDEX}`
 const lengthMessage = (min, max) => `Debe tener entre ${min} y ${max} caracteres`
 const STATEMENT_LENGTH_MESSAGE = lengthMessage(EXERCISE_TEXT_MIN_LENGTH, EXERCISE_TEXT_MAX_LENGTH)
 const EXPLANATION_LENGTH_MESSAGE = lengthMessage(EXERCISE_TEXT_MIN_LENGTH, EXPLANATION_MAX_LENGTH)
+const STUDENT_NAME_MESSAGE = `Debe ser el nombre y la inicial del apellido, como "Carla R." (máximo ${DISPLAY_NAME_MAX_LENGTH} caracteres)`
+const USERNAME_MESSAGE = `Debe tener entre ${USERNAME_MIN_LENGTH} y ${USERNAME_MAX_LENGTH} caracteres: minúsculas sin tilde, números, punto o guion bajo`
+const PASSWORD_MESSAGE = `Debe tener al menos ${MIN_PASSWORD_LENGTH} caracteres y como máximo ${MAX_PASSWORD_BYTES} bytes`
 
 function isNonEmptyString(value) {
   return typeof value === 'string' && value.trim().length > 0
@@ -106,6 +116,38 @@ function isValidUsername(value) {
   return typeof value === 'string' && USERNAME_PATTERN.test(value)
 }
 
+// RN-01: de un estudiante solo se guarda el nombre y la inicial del apellido.
+function isValidStudentName(value) {
+  const tieneLargoValido = hasLengthBetween(value, DISPLAY_NAME_MIN_LENGTH, DISPLAY_NAME_MAX_LENGTH)
+  return tieneLargoValido && STUDENT_DISPLAY_NAME_PATTERN.test(value.trim())
+}
+
+// Solo espacios no sirve: el login la rechazaría.
+function isValidPassword(value) {
+  if (!isNonEmptyString(value)) return false
+  return value.length >= MIN_PASSWORD_LENGTH && Buffer.byteLength(value) <= MAX_PASSWORD_BYTES
+}
+
+// HU-06: los mensajes nunca repiten el valor recibido.
+function validateStudentInput(input = {}) {
+  const details = []
+  if (!isValidStudentName(input.displayName)) {
+    details.push({ field: 'displayName', message: STUDENT_NAME_MESSAGE })
+  }
+  if (!isValidUsername(input.username)) {
+    details.push({ field: 'username', message: USERNAME_MESSAGE })
+  }
+  if (!isValidPassword(input.password)) {
+    details.push({ field: 'password', message: PASSWORD_MESSAGE })
+  }
+  return details
+}
+
+// HU-06: el correo de un docente se guarda en minúsculas, igual que lo compara el login.
+function normalizeEmail(email) {
+  return email.trim().toLowerCase()
+}
+
 // HU-01: el login es un email (docente) o un username (estudiante). Ambos se comparan en
 // minúsculas (los usernames ya son [a-z0-9._]). Un valor que no es texto queda como ''.
 function normalizeLogin(value) {
@@ -157,6 +199,10 @@ module.exports = {
   validateChosenOption,
   validateAnswerInput,
   isValidUsername,
+  isValidStudentName,
+  isValidPassword,
+  validateStudentInput,
+  normalizeEmail,
   normalizeLogin,
   validateLoginInput,
   assertValid,

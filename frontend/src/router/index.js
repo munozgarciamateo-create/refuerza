@@ -24,6 +24,13 @@ const routes = [
     meta: { role: ROLES.TEACHER },
   },
   {
+    path: '/docente/cursos/:courseId(\\d+)/estudiantes/nuevo',
+    name: 'nuevo-estudiante',
+    component: () => import('../views/CreateStudentView.vue'),
+    props: true,
+    meta: { role: ROLES.TEACHER },
+  },
+  {
     path: '/docente/cursos/:courseId(\\d+)/estudiantes/:studentId(\\d+)',
     name: 'estudiante',
     component: () => import('../views/StudentPracticesView.vue'),

@@ -68,6 +68,7 @@ export async function mountAt(path, name, component) {
   const paths = {
     docente: '/docente',
     curso: '/docente/cursos/:courseId',
+    'nuevo-estudiante': '/docente/cursos/:courseId/estudiantes/nuevo',
     estudiante: '/docente/cursos/:courseId/estudiantes/:studentId',
     login: '/login',
   }

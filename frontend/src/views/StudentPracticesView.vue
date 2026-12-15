@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router'
 import AppBar from '../components/AppBar.vue'
 import LoadState from '../components/LoadState.vue'
 import PracticeSummaryItem from '../components/PracticeSummaryItem.vue'
+import ResetPassword from '../components/ResetPassword.vue'
 import { useLoader } from '../composables/useLoader.js'
 import { fetchStudentPractices } from '../services/courses.js'
 import { PANEL_ERRORS } from '../utils/errorMessages.js'
@@ -57,6 +58,12 @@ watch(() => [props.courseId, props.studentId], load, { immediate: true })
           :session="session"
         />
       </ul>
+      <ResetPassword
+        :key="detail.student.id"
+        :course-id="courseId"
+        :student-id="studentId"
+        :display-name="detail.student.displayName"
+      />
     </LoadState>
     <button
       type="button"

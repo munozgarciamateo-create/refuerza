@@ -1,5 +1,6 @@
 const bcrypt = require('bcryptjs')
 const { BCRYPT_ROUNDS, ROLES, EXERCISE_STATUS } = require('../utils/constants')
+const { normalizeEmail } = require('../utils/validators')
 const { TEACHERS, COURSES, STUDENTS, TOPICS } = require('./seed-data')
 
 // Semilla idempotente: cada función busca por clave natural y solo inserta si no existe.
@@ -14,12 +15,13 @@ function findIdBy(db, sql, ...params) {
 }
 
 function ensureTeacher(db, teacher, plainPassword) {
-  const existingId = findIdBy(db, 'SELECT id FROM users WHERE email = ?', teacher.email)
+  const email = normalizeEmail(teacher.email)
+  const existingId = findIdBy(db, 'SELECT id FROM users WHERE email = ?', email)
   if (existingId) return existingId
 
   const result = db
     .prepare('INSERT INTO users (role, display_name, email, password_hash) VALUES (?, ?, ?, ?)')
-    .run(ROLES.TEACHER, teacher.displayName, teacher.email, hashPassword(plainPassword))
+    .run(ROLES.TEACHER, teacher.displayName, email, hashPassword(plainPassword))
   return Number(result.lastInsertRowid)
 }
 
@@ -100,12 +102,12 @@ function ensureExercises(db, topicId, exercises, authorId) {
 function seedUsersAndCourses(db, passwords) {
   const teacherIdByEmail = new Map()
   for (const teacher of TEACHERS) {
-    teacherIdByEmail.set(teacher.email, ensureTeacher(db, teacher, passwords.teacher))
+    teacherIdByEmail.set(normalizeEmail(teacher.email), ensureTeacher(db, teacher, passwords.teacher))
   }
 
   const courseIdByName = new Map()
   for (const course of COURSES) {
-    const teacherId = teacherIdByEmail.get(course.teacherEmail)
+    const teacherId = teacherIdByEmail.get(normalizeEmail(course.teacherEmail))
     courseIdByName.set(course.name, ensureCourse(db, course.name, teacherId))
   }
 
@@ -118,7 +120,8 @@ function seedUsersAndCourses(db, passwords) {
 function seedTopicsAndExercises(db, teacherIdByEmail) {
   for (const topic of TOPICS) {
     const topicId = ensureTopic(db, topic)
-    ensureExercises(db, topicId, topic.exercises, teacherIdByEmail.get(topic.authorEmail))
+    const authorId = teacherIdByEmail.get(normalizeEmail(topic.authorEmail))
+    ensureExercises(db, topicId, topic.exercises, authorId)
   }
 }
 

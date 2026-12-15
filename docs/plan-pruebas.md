@@ -38,6 +38,7 @@ Lo que queremos lograr:
 - **El inicio de sesión:** que cada persona entre con su usuario y vea solo lo que le toca según sea estudiante o profesor.
 - **La práctica:** empezar una práctica, recibir una pregunta, responderla y ver si acertó, con la explicación.
 - **El panel del profesor:** ver a sus estudiantes y saber quién necesita refuerzo.
+- **Las cuentas de los estudiantes:** que el profesor las cree en su curso y pueda reiniciar una contraseña olvidada.
 - **Las pantallas:** inicio de sesión, temas, práctica, resumen y panel del profesor.
 - **La seguridad:** que no se pueda entrar con una sesión falsa ni ver datos de otros.
 - **Que sea fácil de usar:** que funcione en un celular, con el teclado y con internet lento.
@@ -46,7 +47,7 @@ Lo que queremos lograr:
 ### Lo que no vamos a probar por ahora
 
 - **Que la dificultad cambie según cómo le va al estudiante:** todavía no la construimos; la probaremos en el siguiente sprint.
-- **Crear ejercicios, crear cuentas de estudiantes y otras funciones:** están planeadas para más adelante.
+- **Crear ejercicios y otras funciones:** están planeadas para más adelante.
 - **Muchísimos usuarios al mismo tiempo:** es un proyecto académico, no lo necesitamos.
 - **Datos reales de estudiantes:** nunca. Todas las pruebas usan datos inventados para cuidar a los menores.
 
@@ -74,6 +75,9 @@ y que la respuesta sea la correcta.
 - **Ya está hecho:** que no se pueda entrar sin sesión o con una sesión falsa o vencida, que un estudiante
   no entre a lo del profesor, que los errores se muestren bien y que la app avise si la base de datos no responde. También iniciar sesión
   y practicar: la pregunta llega sin la respuesta y nadie usa la práctica de otro. Y el panel del profesor: nadie ve datos de otros cursos.
+- **Ya está hecho (HU-06 y HU-09, `students.test.js` y `security.test.js`):** el estudiante entra con la cuenta que creó su
+  profesor; después de un reinicio la contraseña anterior ya no sirve y la temporal sí; nadie crea cuentas ni reinicia
+  contraseñas en un curso ajeno; hay un límite de reinicios; y nunca se devuelve la contraseña cifrada.
 
 ### 4.3 Pruebas de las pantallas
 
@@ -114,6 +118,13 @@ Se prueban con Vitest y `@vue/test-utils` en `frontend/tests/`, sin llamadas rea
   - `progress.utils.test.js`: el estado lo decide la API (59,5 % se ve como 60 % y aun así necesita refuerzo) y
     las fechas salen en hora de Bolivia.
   - `router.test.js` y `api.test.js`: solo el profesor entra a las pantallas nuevas y un 403 no cierra la sesión.
+- **Ya está hecho (HU-06 y HU-09, cuentas de estudiantes):**
+  - `CreateStudentView.test.js`: crea la cuenta sin pedir correo; marca el campo que hay que corregir; un usuario
+    repetido (409) se explica y se conserva lo escrito; un doble envío crea una sola cuenta; un nombre con HTML se
+    muestra como texto (R-11).
+  - `StudentPracticesView.test.js`: reiniciar pide confirmación; la contraseña temporal se ve una sola vez, no se guarda en
+    el navegador y desaparece al pasar a otro estudiante; los errores (403, 429, 500) se entienden.
+  - `CourseProgressView.test.js` y `router.test.js`: el botón abre el formulario de ese curso y solo el profesor entra.
 
 ### 4.4 Primero la prueba, después el código (TDD)
 
@@ -268,5 +279,21 @@ y **Falta** quiere decir que la vamos a hacer más adelante.
 | 64 | Que las fechas del panel salgan en hora de Bolivia | Una práctica hecha de noche aparece con el día correcto | Sí |
 | 65 | Que el panel muestre solo el nombre del estudiante | No aparece ningún otro dato suyo, y un nombre con código se ve como texto | Sí |
 
-**En resumen:** son **65 pruebas**. **62 ya están hechas** y funcionan; las otras **3** (42, 44 y 50)
+### 6.10 Cuentas de estudiantes
+
+| # | Qué revisamos | Qué debería pasar | ¿Ya está? |
+|---|---------------|-------------------|-----------|
+| 66 | Que el profesor cree una cuenta en su curso | El estudiante puede entrar con ese usuario y esa contraseña | Sí |
+| 67 | Que no se creen cuentas en el curso de otro profesor | La app no deja pasar y no se guarda nada | Sí |
+| 68 | Que no se repita un usuario | Avisa que ya existe, también si dos cuentas se crean a la vez | Sí |
+| 69 | Que se pidan solo los datos necesarios | No pide correo y rechaza un apellido completo | Sí |
+| 70 | Que no se acepten contraseñas cortas | Con menos de 8 caracteres se rechaza | Sí |
+| 71 | Que los correos de los profesores se guarden en minúsculas | Un correo con mayúsculas se corrige | Sí |
+| 72 | Que reiniciar la contraseña funcione | La anterior ya no sirve y la temporal sí | Sí |
+| 73 | Que la contraseña temporal se vea una sola vez | Después de "Ya la anoté" no vuelve a aparecer ni queda guardada en el navegador | Sí |
+| 74 | Que nadie reinicie la contraseña de un estudiante ajeno | La app no deja pasar y la contraseña no cambia | Sí |
+| 75 | Que no se puedan hacer reinicios sin límite | Después de 10 en 15 minutos hay que esperar; otro profesor no se ve afectado | Sí |
+| 76 | Que nunca se muestre la contraseña cifrada | No aparece al crear la cuenta ni al reiniciar | Sí |
+
+**En resumen:** son **76 pruebas**. **73 ya están hechas** y funcionan; las otras **3** (42, 44 y 50)
 las haremos al completar las pruebas de seguridad y probar la app completa.

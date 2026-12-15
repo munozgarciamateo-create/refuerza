@@ -131,4 +131,10 @@ function getStudentPractices(teacherId, rawCourseId, rawStudentId) {
   return { student, sessions }
 }
 
-module.exports = { listCourses, getCourseProgress, getStudentPractices }
+module.exports = {
+  findOwnedCourse,
+  findStudentOfCourse,
+  listCourses,
+  getCourseProgress,
+  getStudentPractices,
+}

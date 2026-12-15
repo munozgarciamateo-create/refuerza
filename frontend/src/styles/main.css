@@ -129,6 +129,16 @@ input:focus-visible,
   cursor: pointer;
 }
 
+.error-campo {
+  margin: 4px 0 0;
+  color: var(--color-error);
+}
+
+.ayuda-campo {
+  margin: 4px 0 0;
+  color: var(--color-texto-suave);
+}
+
 .boton + .boton {
   margin-top: 12px;
 }

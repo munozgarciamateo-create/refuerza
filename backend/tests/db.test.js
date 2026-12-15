@@ -284,3 +284,51 @@ describe('db: restricciones', () => {
     )
   })
 })
+
+describe('db: correos de docentes en minúsculas (HU-06)', () => {
+  let db
+
+  beforeEach(() => {
+    db = createDatabase(':memory:')
+    runMigrations(db)
+  })
+
+  afterEach(() => db.close())
+
+  const insertTeacher = (email) =>
+    db
+      .prepare('INSERT INTO users (role, display_name, email, password_hash) VALUES (?, ?, ?, ?)')
+      .run(ROLES.TEACHER, 'Prof. Ficticio', email, 'sin-clave')
+  const emails = () =>
+    db
+      .prepare('SELECT email FROM users WHERE email IS NOT NULL ORDER BY id')
+      .all()
+      .map((row) => row.email)
+
+  it('la migración corrige los correos guardados con mayúsculas', () => {
+    insertTeacher('Docente.Ficticio@Refuerza.TEST')
+    runMigrations(db)
+    runMigrations(db)
+    expect(emails()).toEqual(['docente.ficticio@refuerza.test'])
+  })
+
+  it('si el correo en minúsculas ya existe, la migración no falla ni borra nada', () => {
+    insertTeacher('docente@refuerza.test')
+    insertTeacher('Docente@refuerza.test')
+    expect(() => runMigrations(db)).not.toThrow()
+    expect(emails()).toHaveLength(2)
+  })
+
+  it('la semilla guarda los correos en minúsculas', () => {
+    const { TEACHERS } = require('../src/db/seed-data')
+    const original = TEACHERS[0].email
+    TEACHERS[0].email = original.toUpperCase()
+    try {
+      seedDatabase(db, SEED_PASSWORDS)
+    } finally {
+      TEACHERS[0].email = original
+    }
+    expect(emails()).toContain(original)
+    expect(emails()).not.toContain(original.toUpperCase())
+  })
+})

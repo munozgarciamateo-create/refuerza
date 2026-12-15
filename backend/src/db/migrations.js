@@ -123,9 +123,16 @@ function ensureTotalQuestionsColumn(db) {
   db.exec(`ALTER TABLE practice_sessions ADD COLUMN ${TOTAL_QUESTIONS_COLUMN}`)
 }
 
+// HU-06: el login busca el correo en minúsculas, así que uno guardado con mayúsculas no podría entrar.
+// OR IGNORE: si ya existe el mismo correo en minúsculas, la fila queda como está.
+function lowercaseTeacherEmails(db) {
+  db.exec('UPDATE OR IGNORE users SET email = lower(email) WHERE email <> lower(email)')
+}
+
 function runMigrations(db) {
   db.exec(SCHEMA)
   ensureTotalQuestionsColumn(db)
+  lowercaseTeacherEmails(db)
 }
 
 module.exports = { runMigrations, SCHEMA }

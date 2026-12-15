@@ -46,9 +46,30 @@ function findStudentById(id) {
   return row ? { id: row.id, displayName: row.display_name, courseId: row.course_id } : null
 }
 
+// El curso y los datos llegan ya comprobados por el servicio. Un username repetido viola UNIQUE.
+function insertStudent({ displayName, username, passwordHash, courseId }) {
+  const result = db
+    .prepare(
+      `INSERT INTO users (role, display_name, username, password_hash, course_id)
+       VALUES (?, ?, ?, ?, ?)`,
+    )
+    .run(ROLES.STUDENT, displayName, username, passwordHash, courseId)
+  return Number(result.lastInsertRowid)
+}
+
+function updateStudentPassword(studentId, passwordHash) {
+  db.prepare('UPDATE users SET password_hash = ? WHERE id = ? AND role = ?').run(
+    passwordHash,
+    studentId,
+    ROLES.STUDENT,
+  )
+}
+
 module.exports = {
   findCredentialsByLogin,
   findPublicUserById,
   findStudentsByCourse,
   findStudentById,
+  insertStudent,
+  updateStudentPassword,
 }

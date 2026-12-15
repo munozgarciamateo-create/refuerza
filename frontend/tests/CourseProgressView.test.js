@@ -106,6 +106,22 @@ describe('CourseProgressView', () => {
     expect(router.currentRoute.value.fullPath).toBe('/docente/cursos/1/estudiantes/3')
   })
 
+  it('el botón "Crear cuenta de estudiante" abre el formulario de ese curso', async () => {
+    const { wrapper, router } = await mountCourse()
+
+    await buttonWithText(wrapper, 'Crear cuenta de estudiante').trigger('click')
+    await flushPromises()
+
+    expect(router.currentRoute.value.fullPath).toBe('/docente/cursos/1/estudiantes/nuevo')
+  })
+
+  it('si el curso no carga, no ofrece crear cuentas', async () => {
+    progress = () => Promise.reject(httpError(403))
+    const { wrapper } = await mountCourse()
+
+    expect(buttonWithText(wrapper, 'Crear cuenta de estudiante')).toBeUndefined()
+  })
+
   it('un curso sin estudiantes lo dice con palabras', async () => {
     respondStudents([])
     const { wrapper } = await mountCourse()

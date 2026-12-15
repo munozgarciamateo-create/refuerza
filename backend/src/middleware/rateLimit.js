@@ -1,4 +1,5 @@
-// R-07: límite de intentos de login con express-rate-limit. Solo cuentan los fallos
+// Límites con express-rate-limit: login (R-07) y reinicio de contraseñas (R-13).
+// R-07: solo cuentan los fallos
 // (skipSuccessfulRequests): un aula entera puede entrar desde la misma IP.
 // La IP la decide `trust proxy` (TRUST_PROXY_HOPS). Nunca se registra el login ni la contraseña.
 const { rateLimit, ipKeyGenerator } = require('express-rate-limit')
@@ -6,6 +7,8 @@ const {
   LOGIN_RATE_WINDOW_MS,
   MAX_FAILED_LOGINS_PER_ACCOUNT,
   MAX_FAILED_LOGINS_PER_IP,
+  PASSWORD_RESET_WINDOW_MS,
+  MAX_PASSWORD_RESETS_PER_TEACHER,
 } = require('../utils/constants')
 const { TooManyRequestsError } = require('../utils/errors')
 const { normalizeLogin } = require('../utils/validators')
@@ -40,4 +43,17 @@ function createLoginRateLimiters() {
   ]
 }
 
-module.exports = { createLoginRateLimiters }
+// R-13: cuenta todos los reinicios de un docente, también los fallidos. Va después de
+// `authenticate`: la clave es el id del token, así que cambiar de IP no lo esquiva.
+function createPasswordResetRateLimiter() {
+  return rateLimit({
+    windowMs: PASSWORD_RESET_WINDOW_MS,
+    limit: MAX_PASSWORD_RESETS_PER_TEACHER,
+    standardHeaders: 'draft-8',
+    legacyHeaders: false,
+    handler: rejectTooManyAttempts,
+    keyGenerator: (req) => String(req.user.id),
+  })
+}
+
+module.exports = { createLoginRateLimiters, createPasswordResetRateLimiter }

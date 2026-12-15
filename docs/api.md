@@ -52,7 +52,7 @@ Mensajes comunes (middleware):
 | 409 | Conflicto de negocio: username duplicado, transición de estado inválida, sesión ya activa, pregunta ya respondida, tema sin ejercicios suficientes (solo con los campos extra permitidos: hoy `sessionId`) |
 | 413 | Cuerpo de la petición demasiado grande (más de 5 KB) |
 | 415 | Charset o codificación del cuerpo no soportados |
-| 429 | Demasiados intentos de login (R-07): `"Demasiados intentos. Espera unos minutos."` |
+| 429 | Demasiados intentos de login (R-07) o demasiados reinicios de contraseña (R-13): `"Demasiados intentos. Espera unos minutos."` |
 | 500 | Error inesperado (mensaje genérico) |
 
 La API responde en **camelCase**; la base de datos usa **snake_case**. La conversión se hace
@@ -204,7 +204,8 @@ Además de los errores comunes:
 ## Panel del docente — Sprint 1
 
 Solo `teacher`, y solo sobre **sus** cursos (RN-09). De cada estudiante se devuelve únicamente `id` y
-`displayName` (RN-10): nunca `username`, curso ni contraseña.
+`displayName` (RN-10): nunca `username`, curso ni contraseña. Para crear cuentas y reiniciar contraseñas, ver
+§Estudiantes.
 
 | Método | Ruta | Descripción |
 |---|---|---|
@@ -279,7 +280,49 @@ Errores: `400` validación RN-02 · `403` rol `student` · `404` · `409` transi
 ```json
 { "displayName": "Carla R.", "username": "carla.r", "password": "temporal123" }
 ```
-`201` → `{ "student": { ...User } }` · `400` · `403` curso ajeno · `409` username repetido.
+`201` → `{ "student": { ...User } }`. Nunca devuelve la contraseña ni su hash. El rol y el curso los pone el servidor:
+cualquier otro campo del cuerpo (`role`, `email`, `courseId`…) se ignora.
+
+- `displayName`: nombre e inicial del apellido con punto (`"Carla R."`), hasta 40 caracteres. Un apellido completo da 400 (RN-01).
+- `username`: 4–20 caracteres `[a-z0-9._]`, único en toda la plataforma. No es un correo.
+- `password`: mínimo 8 caracteres (`MIN_PASSWORD_LENGTH`), no solo espacios, y como máximo 72 bytes (`MAX_PASSWORD_BYTES`).
+
+Errores, en este orden de revisión:
+
+| Error | Código | `error` |
+|---|---|---|
+| Rol `student` | 403 | `"No tienes permiso para esta acción"` |
+| `:id` no es un entero positivo | 400 | `"Datos inválidos"` + `details` (`field`: `id`) |
+| Curso inexistente | 404 | `"Curso no encontrado"` |
+| Curso de otro docente (RN-09) | 403 | `"No tienes permiso para esta acción"` |
+| Datos del estudiante inválidos | 400 | `"Datos inválidos"` + `details` (`field`: `displayName` / `username` / `password`) |
+| `username` repetido | 409 | `"Ese nombre de usuario ya existe"` |
+
+### `POST /courses/:id/students/:studentId/password-reset`
+Sin cuerpo. El servidor genera una contraseña temporal de 10 caracteres (`TEMP_PASSWORD_LENGTH`) y reemplaza la anterior.
+`200` → con la cabecera `Cache-Control: no-store`:
+```json
+{ "temporaryPassword": "<contraseña temporal>" }
+```
+Es la **única vez** que se muestra: en la base solo queda su hash bcrypt y no se puede volver a consultar. Si se pierde,
+se reinicia otra vez.
+
+Errores, en este orden de revisión:
+
+| Error | Código | `error` |
+|---|---|---|
+| Rol `student` | 403 | `"No tienes permiso para esta acción"` |
+| Demasiados reinicios (R-13) | 429 | `"Demasiados intentos. Espera unos minutos."` |
+| `:id` o `:studentId` no es un entero positivo | 400 | `"Datos inválidos"` + `details` (`field`: `id` / `studentId`) |
+| Curso inexistente | 404 | `"Curso no encontrado"` |
+| Curso de otro docente (RN-09) | 403 | `"No tienes permiso para esta acción"` |
+| `:studentId` no existe o no es un estudiante | 404 | `"Estudiante no encontrado"` |
+| El estudiante no es de ese curso (RN-09) | 403 | `"No tienes permiso para esta acción"` |
+
+**Límite (R-13):** 10 reinicios por docente cada 15 minutos (`MAX_PASSWORD_RESETS_PER_TEACHER`); cuentan también los fallidos.
+
+**Después de reiniciar:** un token que el estudiante ya tenía sigue valiendo hasta vencer (máximo 2 horas, R-04). Si agotó
+sus intentos de login, la contraseña nueva recibe 429 hasta que pase esa ventana de 15 minutos (R-07).
 
 ## Ejemplo rápido (curl)
 ```bash
