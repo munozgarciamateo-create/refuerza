@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 
 vi.mock('../src/services/api.js', () => ({
@@ -149,5 +149,47 @@ describe('ExercisesView (HU-05)', () => {
     expect(wrapper.find('article h2').text()).toBe(HTML_TEXT)
     expect(wrapper.find('article').text().split(HTML_TEXT)).toHaveLength(4)
     expect(wrapper.find('img').exists()).toBe(false)
+  })
+})
+
+describe('ExercisesView: el foco no se pierde con el teclado (RNF-04)', () => {
+  let wrapper
+
+  async function mountAttached() {
+    mockExerciseApi(api, [DRAFT])
+    const mounted = await mountAt('/docente/ejercicios', 'ejercicios', ExercisesView, {
+      attachTo: document.body,
+    })
+    wrapper = mounted.wrapper
+  }
+
+  const focusedText = () => document.activeElement.textContent.trim()
+
+  afterEach(() => wrapper.unmount())
+
+  it('al publicar pasa al mensaje, aunque el filtro oculte la tarjeta', async () => {
+    api.patch.mockResolvedValue({ data: { exercise: { ...DRAFT, status: 'published' } } })
+    await mountAttached()
+    await wrapper.find('#filtro-estado').setValue('draft')
+    await click(wrapper, 'Publicar')
+    await click(wrapper, 'Sí, publicar')
+
+    expect(wrapper.findAll('article')).toHaveLength(0)
+    expect(focusedText()).toBe('Ejercicio publicado.')
+  })
+
+  it('al cancelar vuelve al botón "Publicar"', async () => {
+    await mountAttached()
+    await click(wrapper, 'Publicar')
+    await click(wrapper, 'Cancelar')
+    expect(focusedText()).toBe('Publicar')
+  })
+
+  it('si falla vuelve al botón "Publicar"', async () => {
+    api.patch.mockRejectedValue(httpError(500))
+    await mountAttached()
+    await click(wrapper, 'Publicar')
+    await click(wrapper, 'Sí, publicar')
+    expect(focusedText()).toBe('Publicar')
   })
 })

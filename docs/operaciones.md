@@ -19,6 +19,10 @@ El workflow `.github/workflows/docker.yml` publica una imagen en GHCR:
 - en cada push a `main` → etiquetas `latest` y `sha-<commit>`;
 - en cada etiqueta de Git `v*` (por ejemplo `git tag v1.1.0 && git push origin v1.1.0`) → etiqueta `v1.1.0`.
 
+**¿Por qué una sola imagen y no dos (`-backend` y `-frontend`)?** Porque el backend sirve el frontend ya construido desde el mismo contenedor.
+El `Dockerfile` arma las pantallas con Vite, las copia a la imagen final y Express las entrega (variable `FRONTEND_DIST`).
+Así todo usa el mismo dominio, sin CORS, y hay una sola versión que publicar o revertir.
+
 ## Levantar con Docker Compose
 
 1. Copia el ejemplo de variables y llénalo (el archivo `.env` **nunca** se sube a Git):

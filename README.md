@@ -114,6 +114,7 @@ Semgrep, en cada push y en cada pull request.
 | [`docs/arquitectura.md`](docs/arquitectura.md) | Cómo está armada la app, con diagramas C4 |
 | [`docs/security-plan.md`](docs/security-plan.md) | Los riesgos de seguridad y qué hicimos con cada uno |
 | [`docs/qa-plan.md`](docs/qa-plan.md) | El plan de pruebas, los resultados y el registro de defectos |
+| [`docs/revision-ia.md`](docs/revision-ia.md) | La revisión de código con IA del PR #41: hallazgos y decisiones |
 | [`docs/operaciones.md`](docs/operaciones.md) | Publicar, comprobar que funciona, volver atrás y preparar la demo |
 | [`docs/prompts-log.md`](docs/prompts-log.md) | La bitácora de nuestro trabajo con la IA |
 | [`docs/prompts-parte1.md`](docs/prompts-parte1.md) | Los prompts que preparamos para cada etapa |
@@ -124,6 +125,9 @@ Semgrep, en cada push y en cada pull request.
 
 Usamos **Claude Code**, de Anthropic, para programar y escribir pruebas. También nos ayudó con la documentación, incluido
 este README.
+
+Usamos Claude Code en vez de OpenCode: nuestros comandos (`/tdd` y `/audit-sec`) están en `.claude/commands/`.
+El taller pide `.opencode/commands/`, por eso hay una copia igual ahí. Si cambia una carpeta, se cambia la otra.
 
 - **Qué hace la IA:** propone un plan, escribe código y pruebas, y redacta documentos, siguiendo las reglas de
   [`AGENTS.md`](AGENTS.md).

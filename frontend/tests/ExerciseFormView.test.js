@@ -110,6 +110,32 @@ describe('ExerciseFormView: crear (HU-05)', () => {
     expect(api.post).toHaveBeenCalledTimes(1)
   })
 
+  it('después de guardar no se puede reenviar mientras cambia la pantalla', async () => {
+    const { wrapper, router } = await mountNew()
+    router.beforeEach(() => new Promise(() => {}))
+    await fillAndSubmit(wrapper)
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+    expect(api.post).toHaveBeenCalledTimes(1)
+    expect(wrapper.find('button[type="submit"]').element.disabled).toBe(true)
+  })
+
+  it('después de un error se puede volver a intentar', async () => {
+    api.post.mockRejectedValueOnce(httpError(500))
+    const { wrapper, router } = await mountNew()
+    await fillAndSubmit(wrapper)
+    await fillAndSubmit(wrapper, {})
+    expect(api.post).toHaveBeenCalledTimes(2)
+    expect(router.currentRoute.value.fullPath).toBe('/docente/ejercicios')
+  })
+
+  it('avisa que no se escriban datos de estudiantes (RN-10)', async () => {
+    const { wrapper } = await mountNew()
+    expect(wrapper.find('#statement-help').text()).toContain(
+      'No escribas nombres ni datos de estudiantes',
+    )
+  })
+
   it('una opción con HTML se ve como texto al elegir la correcta (R-11)', async () => {
     const { wrapper } = await mountNew()
     await wrapper.find('#option-0').setValue(HTML_TEXT)

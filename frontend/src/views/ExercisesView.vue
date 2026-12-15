@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, nextTick, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import AppBar from '../components/AppBar.vue'
 import ExerciseCard from '../components/ExerciseCard.vue'
@@ -15,6 +15,7 @@ const router = useRouter()
 const { data, estaCargando, loadError, load } = useLoader(fetchAll, PANEL_ERRORS)
 const filters = reactive({ topicId: ALL, status: ALL })
 const doneMessage = ref('')
+const statusElement = ref(null)
 
 // Se filtra aquí, sin volver a pedir la lista: funciona también con mala señal (RNF-03).
 const visibleExercises = computed(() =>
@@ -36,11 +37,14 @@ function topicName(topicId) {
   return data.value.topics.find((topic) => topic.id === topicId)?.name ?? 'Tema'
 }
 
-function replaceExercise(changed, message) {
+// El mensaje recibe el foco: la tarjeta puede quedar oculta por el filtro.
+async function replaceExercise(changed, message) {
   data.value.exercises = data.value.exercises.map((exercise) =>
     exercise.id === changed.id ? changed : exercise,
   )
   doneMessage.value = message
+  await nextTick()
+  statusElement.value?.focus()
 }
 
 function openNew() {
@@ -79,7 +83,11 @@ onMounted(load)
       >
         Crear ejercicio
       </button>
-      <p role="status">
+      <p
+        ref="statusElement"
+        role="status"
+        tabindex="-1"
+      >
         {{ doneMessage }}
       </p>
 

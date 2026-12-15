@@ -61,6 +61,7 @@ function goToExercises() {
   router.push({ name: 'ejercicios' })
 }
 
+// Si se guardó, sigue bloqueado hasta cambiar de pantalla: otro clic crearía un duplicado.
 async function save(exercise) {
   estaGuardando.value = true
   try {
@@ -68,7 +69,6 @@ async function save(exercise) {
     goToExercises()
   } catch (error) {
     errorMessage.value = messageForError(error, EXERCISE_ERRORS)
-  } finally {
     estaGuardando.value = false
   }
 }
@@ -176,6 +176,7 @@ watch(() => props.exerciseId, load, { immediate: true })
             id="statement-help"
             class="ayuda-campo"
           >
+            No escribas nombres ni datos de estudiantes: al publicarlo lo verán todos los cursos.
             {{ form.statement.length }} de {{ EXERCISE_TEXT_MAX_LENGTH }} caracteres.
           </p>
           <p

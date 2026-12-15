@@ -64,7 +64,8 @@ export function buildPractice(overrides = {}) {
 }
 
 // Abre `path` con `component` en la ruta `name`; las demás pantallas quedan vacías.
-export async function mountAt(path, name, component) {
+// `options.attachTo` pone la pantalla en el documento: hace falta para comprobar el foco.
+export async function mountAt(path, name, component, options = {}) {
   const paths = {
     docente: '/docente',
     curso: '/docente/cursos/:courseId',
@@ -84,7 +85,7 @@ export async function mountAt(path, name, component) {
   const router = createRouter({ history: createMemoryHistory(), routes })
   router.push(path)
   await router.isReady()
-  const wrapper = mount(RouterView, { global: { plugins: [router] } })
+  const wrapper = mount(RouterView, { ...options, global: { plugins: [router] } })
   await flushPromises()
   return { wrapper, router }
 }

@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref } from 'vue'
 import { archiveExercise, publishExercise } from '../services/exercises.js'
 import {
   EXERCISE_STATUS,
@@ -39,6 +39,7 @@ const TRANSITIONS = Object.freeze({
 const estaConfirmando = ref(false)
 const estaEnviando = ref(false)
 const errorMessage = ref('')
+const actionButton = ref(null)
 
 const transition = computed(() => TRANSITIONS[props.exercise.status])
 const esBorrador = computed(() => props.exercise.status === EXERCISE_STATUS.DRAFT)
@@ -55,16 +56,26 @@ function askConfirmation() {
   estaConfirmando.value = true
 }
 
+// Los botones de confirmar desaparecen: el foco vuelve al de la acción para no perderse.
+async function closeConfirmation() {
+  estaConfirmando.value = false
+  await nextTick()
+  actionButton.value?.focus()
+}
+
+// Si sale bien, la lista muestra el mensaje y le pasa el foco.
 async function confirm() {
   if (estaEnviando.value) return
   estaEnviando.value = true
   const { run, doneMessage } = transition.value
   try {
-    emit('changed', await run(props.exercise.id), doneMessage)
+    const changed = await run(props.exercise.id)
+    estaConfirmando.value = false
+    emit('changed', changed, doneMessage)
   } catch (error) {
     errorMessage.value = messageForError(error, EXERCISE_ERRORS)
+    await closeConfirmation()
   } finally {
-    estaConfirmando.value = false
     estaEnviando.value = false
   }
 }
@@ -118,7 +129,7 @@ async function confirm() {
         type="button"
         class="boton boton-secundario"
         :disabled="estaEnviando"
-        @click="estaConfirmando = false"
+        @click="closeConfirmation"
       >
         Cancelar
       </button>
@@ -126,6 +137,7 @@ async function confirm() {
     <template v-else>
       <button
         v-if="transition"
+        ref="actionButton"
         type="button"
         class="boton"
         :class="esBorrador ? 'boton-primario' : 'boton-secundario'"
