@@ -9,6 +9,8 @@ const {
   EXERCISE_TEXT_MIN_LENGTH,
   EXERCISE_TEXT_MAX_LENGTH,
   EXPLANATION_MAX_LENGTH,
+  OPTION_MAX_LENGTH,
+  EXERCISE_STATUS,
   OBSERVATION_MIN_LENGTH,
   OBSERVATION_MAX_LENGTH,
   USERNAME_PATTERN,
@@ -30,6 +32,7 @@ const OPTION_RANGE_MESSAGE = `Debe estar entre 0 y ${LAST_OPTION_INDEX}`
 const lengthMessage = (min, max) => `Debe tener entre ${min} y ${max} caracteres`
 const STATEMENT_LENGTH_MESSAGE = lengthMessage(EXERCISE_TEXT_MIN_LENGTH, EXERCISE_TEXT_MAX_LENGTH)
 const EXPLANATION_LENGTH_MESSAGE = lengthMessage(EXERCISE_TEXT_MIN_LENGTH, EXPLANATION_MAX_LENGTH)
+const EXERCISE_STATUS_VALUES = Object.values(EXERCISE_STATUS)
 const STUDENT_NAME_MESSAGE = `Debe ser el nombre y la inicial del apellido, como "Carla R." (máximo ${DISPLAY_NAME_MAX_LENGTH} caracteres)`
 const USERNAME_MESSAGE = `Debe tener entre ${USERNAME_MIN_LENGTH} y ${USERNAME_MAX_LENGTH} caracteres: minúsculas sin tilde, números, punto o guion bajo`
 const PASSWORD_MESSAGE = `Debe tener al menos ${MIN_PASSWORD_LENGTH} caracteres y como máximo ${MAX_PASSWORD_BYTES} bytes`
@@ -83,6 +86,8 @@ function findOptionsProblem(options) {
     return `Debe tener exactamente ${OPTIONS_PER_EXERCISE} opciones`
   }
   if (!options.every(isNonEmptyString)) return 'Ninguna opción puede estar vacía'
+  const tienenLargoValido = options.every((option) => option.trim().length <= OPTION_MAX_LENGTH)
+  if (!tienenLargoValido) return `Cada opción puede tener hasta ${OPTION_MAX_LENGTH} caracteres`
   const distinctCount = new Set(options.map((option) => option.trim())).size
   if (distinctCount !== options.length) return 'Las opciones no pueden repetirse'
   return null
@@ -103,6 +108,12 @@ function validateExercise(input = {}) {
   if (!isValidOptionIndex(input.correctOption)) addDetail('correctOption', OPTION_RANGE_MESSAGE)
 
   return details
+}
+
+// HU-05: filtro de la lista de ejercicios.
+function validateExerciseStatus(value) {
+  if (EXERCISE_STATUS_VALUES.includes(value)) return []
+  return [{ field: 'status', message: `Debe ser uno de: ${EXERCISE_STATUS_VALUES.join(', ')}` }]
 }
 
 // RN-06: la opción elegida debe ser un índice válido.
@@ -205,6 +216,7 @@ module.exports = {
   isValidOptionIndex,
   isValidLevel,
   validateExercise,
+  validateExerciseStatus,
   validateChosenOption,
   validateAnswerInput,
   validateObservationInput,

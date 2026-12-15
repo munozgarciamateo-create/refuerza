@@ -1187,3 +1187,114 @@ describe('SE-03 (real): inyección y XSS en las observaciones', () => {
     expect(res.body.observation.text).toBe(carga)
   })
 })
+
+// ---------------------------------------------------------------------------
+// HU-05: ejercicios del docente.
+// ---------------------------------------------------------------------------
+
+const exerciseHelper = require('./helpers/exercises')
+const { MIN_PUBLISHED_TO_PRACTICE } = require('../src/utils/constants')
+
+const { callExercises, buildExercise, createDraft, createPublished, exerciseRow } = exerciseHelper
+
+// Todas las rutas sobre un ejercicio existente.
+const exerciseRoutes = (id) => [
+  ['get', `/${id}`],
+  ['patch', `/${id}`, { level: MIN_LEVEL }],
+  ['patch', `/${id}/publish`],
+  ['patch', `/${id}/archive`],
+]
+
+describe('SE-02 (real) / R-08: un docente solo usa los ejercicios que creó', () => {
+  it('R-08: un ejercicio ajeno → 403 en todas las rutas, sin cambios y fuera de mi lista', async () => {
+    const author = practiceHelper.createTeacher()
+    const { token } = practiceHelper.createTeacher()
+    for (const create of [createDraft, createPublished]) {
+      const { id } = await create(author.token)
+      const before = exerciseRow(id)
+      for (const [method, path, body] of exerciseRoutes(id)) {
+        const res = await callExercises(method, token, path, body)
+        expect(res.status).toBe(403)
+        expect(res.body).toEqual(FORBIDDEN)
+      }
+      expect(exerciseRow(id)).toEqual(before)
+    }
+    expect((await callExercises('get', token)).body).toEqual({ exercises: [] })
+  })
+
+  it('R-08 / R-09: un estudiante → 403 en todas las rutas; sin token → 401', async () => {
+    const { id } = await createPublished(practiceHelper.createTeacher().token)
+    const studentRealToken = await realToken()
+    const before = exerciseHelper.countExercises()
+    const routes = [
+      ['get', ''],
+      ['get', '/topics'],
+      ['post', '', buildExercise()],
+      ...exerciseRoutes(id),
+    ]
+    for (const [method, path, body] of routes) {
+      const forbidden = await callExercises(method, studentRealToken, path, body)
+      expect(forbidden.status).toBe(403)
+      expect(forbidden.body).toEqual(FORBIDDEN)
+      expect((await callExercises(method, null, path, body)).status).toBe(401)
+    }
+    expect(exerciseHelper.countExercises()).toBe(before)
+    expect(exerciseRow(id).status).toBe('published')
+  })
+
+  it('un token de una cuenta que ya no existe no crea ejercicios → 401', async () => {
+    const token = sign({ sub: practiceHelper.NONEXISTENT_ID, role: ROLES.TEACHER })
+    expect((await callExercises('post', token, '', buildExercise())).status).toBe(401)
+  })
+})
+
+describe('R-09: un ejercicio creado por el docente no muestra su respuesta antes de tiempo', () => {
+  it('R-09: la pregunta llega sin correctOption ni explanation', async () => {
+    practiceHelper.resetPractice()
+    const { token } = practiceHelper.createTeacher()
+    const topicId = practiceHelper.createTopic([])
+    const explanation = 'Motivo ficticio que no debe verse'
+    for (let i = 0; i < MIN_PUBLISHED_TO_PRACTICE; i += 1)
+      await createPublished(token, { topicId, explanation })
+
+    const auth = bearer(await realToken())
+    const started = await request(app)
+      .post('/api/practice-sessions')
+      .set('Authorization', auth)
+      .send({ topicId })
+    const res = await request(app)
+      .get(`/api/practice-sessions/${started.body.session.id}/next`)
+      .set('Authorization', auth)
+    expect(res.status).toBe(200)
+    expect(res.text).not.toMatch(/correct_?option/i)
+    expect(res.text).not.toContain('explanation')
+    expect(res.text).not.toContain(explanation)
+  })
+})
+
+describe('SE-03 (real): inyección y XSS en los ejercicios', () => {
+  it.each(ATTACK_PAYLOADS)('SE-03: "%s" en :id y en los filtros → 400', async (carga) => {
+    const { token } = practiceHelper.createTeacher()
+    const encoded = encodeURIComponent(carga)
+    const routes = [
+      ...exerciseRoutes(encoded),
+      ['get', `?topicId=${encoded}`],
+      ['get', `?status=${encoded}`],
+    ]
+    for (const [method, path, body] of routes) {
+      const res = await callExercises(method, token, path, body)
+      expect(res.status).toBe(400)
+      expect(res.body.error).toBe('Datos inválidos')
+      expect(res.text).not.toContain(carga)
+    }
+  })
+
+  it.each(ATTACK_PAYLOADS)('SE-03: "%s" en los textos se guarda y vuelve literal', async (carga) => {
+    const { token } = practiceHelper.createTeacher()
+    const texts = { statement: carga, explanation: carga, options: [carga, 'b', 'c', 'd'] }
+    const { id } = await createDraft(token, texts)
+    const res = await callExercises('get', token, `/${id}`)
+    expect(res.headers['content-type']).toMatch(/application\/json/)
+    expect(res.body.exercise).toMatchObject(texts)
+  })
+})

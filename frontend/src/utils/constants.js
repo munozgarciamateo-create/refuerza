@@ -72,6 +72,26 @@ export const MAX_PASSWORD_BYTES = 72
 // Igual que en el backend (docs/dominio.md §4); el servidor lo vuelve a comprobar.
 export const OBSERVATION_MAX_LENGTH = 500
 
+// Reglas de un ejercicio (docs/dominio.md RN-02 y §4). El servidor las vuelve a revisar.
+export const EXERCISE_TEXT_MIN_LENGTH = 10
+export const EXERCISE_TEXT_MAX_LENGTH = 500
+export const EXPLANATION_MAX_LENGTH = 120
+export const OPTION_MAX_LENGTH = 100
+export const OPTIONS_PER_EXERCISE = 4
+export const MIN_LEVEL = 1
+export const MIN_PUBLISHED_TO_PRACTICE = 5
+
+export const EXERCISE_STATUS = Object.freeze({
+  DRAFT: 'draft',
+  PUBLISHED: 'published',
+  ARCHIVED: 'archived',
+})
+export const EXERCISE_STATUS_LABELS = Object.freeze({
+  [EXERCISE_STATUS.DRAFT]: 'Sin publicar',
+  [EXERCISE_STATUS.PUBLISHED]: 'Publicado',
+  [EXERCISE_STATUS.ARCHIVED]: 'Archivado',
+})
+
 export const MESSAGES = Object.freeze({
   INCOMPLETE_DATA: 'Escribe tu usuario y tu contraseña.',
   NO_CONNECTION: 'No pudimos conectarnos. Revisa tu internet e intenta de nuevo.',
@@ -90,5 +110,15 @@ export const MESSAGES = Object.freeze({
   LONG_PASSWORD: 'La contraseña es demasiado larga.',
   EMPTY_OBSERVATION: 'Escribe la observación antes de guardar.',
   OBSERVATION_SAVED: 'Observación guardada.',
+  EXERCISE_CHANGED: 'Este ejercicio ya cambió de estado. Vuelve a abrir la lista.',
+  EXERCISE_PUBLISHED: 'Ejercicio publicado.',
+  EXERCISE_ARCHIVED: 'Ejercicio archivado.',
+  CHOOSE_TOPIC: 'Elige un tema.',
+  CHOOSE_CORRECT_OPTION: 'Elige cuál es la opción correcta.',
+  INVALID_STATEMENT: `Escribe entre ${EXERCISE_TEXT_MIN_LENGTH} y ${EXERCISE_TEXT_MAX_LENGTH} caracteres.`,
+  INVALID_EXPLANATION: `Escribe entre ${EXERCISE_TEXT_MIN_LENGTH} y ${EXPLANATION_MAX_LENGTH} caracteres.`,
+  EMPTY_OPTION: `Completa las ${OPTIONS_PER_EXERCISE} opciones.`,
+  LONG_OPTION: `Cada opción puede tener hasta ${OPTION_MAX_LENGTH} caracteres.`,
+  REPEATED_OPTION: 'Las opciones no pueden repetirse.',
   TOPIC_WITHOUT_EXERCISES: 'Este tema todavía no tiene ejercicios suficientes.',
 })

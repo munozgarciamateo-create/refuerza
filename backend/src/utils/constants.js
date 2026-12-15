@@ -23,6 +23,8 @@ const EXERCISE_TEXT_MIN_LENGTH = 10
 const EXERCISE_TEXT_MAX_LENGTH = 500
 // Explicación: ~3 líneas cortas en un celular (~40 caracteres por línea a 16 px).
 const EXPLANATION_MAX_LENGTH = 120
+// Cada opción de respuesta. Con todos los textos al máximo, el ejercicio cabe en MAX_JSON_BODY_BYTES.
+const OPTION_MAX_LENGTH = 100
 const USERNAME_MIN_LENGTH = 4
 const USERNAME_MAX_LENGTH = 20
 const USERNAME_PATTERN = new RegExp(`^[a-z0-9._]{${USERNAME_MIN_LENGTH},${USERNAME_MAX_LENGTH}}$`)
@@ -131,6 +133,7 @@ module.exports = {
   EXERCISE_TEXT_MIN_LENGTH,
   EXERCISE_TEXT_MAX_LENGTH,
   EXPLANATION_MAX_LENGTH,
+  OPTION_MAX_LENGTH,
   USERNAME_MIN_LENGTH,
   USERNAME_MAX_LENGTH,
   USERNAME_PATTERN,

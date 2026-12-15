@@ -70,11 +70,11 @@ No se guardan: fecha de nacimiento, CI, dirección, teléfono, correo ni foto de
 | topic_id | entero | FK a `topics` |
 | level | entero | `MIN_LEVEL`..`MAX_LEVEL` |
 | statement | texto | enunciado, 10–500 caracteres |
-| options | texto (JSON) | arreglo de exactamente `OPTIONS_PER_EXERCISE` textos no vacíos y distintos |
+| options | texto (JSON) | arreglo de exactamente `OPTIONS_PER_EXERCISE` textos no vacíos y distintos, de hasta `OPTION_MAX_LENGTH` caracteres cada uno |
 | correct_option | entero | índice 0..`OPTIONS_PER_EXERCISE - 1` |
 | explanation | texto | retroalimentación que ve el estudiante después de responder, 10–120 caracteres (unas 3 líneas cortas en el celular) |
 | status | texto | `draft` \| `published` \| `archived` |
-| created_by | entero | FK a `users` (rol `teacher`) |
+| created_by | entero | FK a `users` (rol `teacher`): el autor, único que lo ve y lo cambia desde su panel |
 | created_at / updated_at | fecha-hora | automáticos |
 
 ### Sesión de práctica (`practice_sessions`)
@@ -131,6 +131,7 @@ números sueltos en la lógica.**
 | `STREAK_TO_LEVEL_DOWN` | `2` | Errores seguidos para bajar de nivel (RN-07) |
 | `REINFORCEMENT_THRESHOLD_PERCENT` | `60` | Por debajo de este % de aciertos la sesión marca "necesita refuerzo" |
 | `EXPLANATION_MAX_LENGTH` | `120` | Largo máximo de la explicación: unas 3 líneas cortas en un celular (~40 caracteres por línea con letra de 16 px) |
+| `OPTION_MAX_LENGTH` | `100` | Largo máximo de cada opción de respuesta (HU-05) |
 | `MIN_PASSWORD_LENGTH` | `8` | Contraseñas (también las de la semilla: `SEED_*_PASSWORD`) |
 | `MAX_PASSWORD_BYTES` | `72` | Largo máximo de una contraseña: bcrypt ignora lo que pase de ahí |
 | `TEMP_PASSWORD_LENGTH` | `10` | Largo de la contraseña temporal que genera el servidor (HU-09) |
@@ -153,14 +154,14 @@ números sueltos en la lógica.**
 | ID | Regla | Error esperado |
 |---|---|---|
 | RN-01 | Solo un `teacher` crea cuentas `student`, y solo en **sus** cursos. El `username` es único. Los datos del estudiante se limitan a nombre + inicial ("Carla R."; un apellido completo se rechaza) y `username`. Solo ese docente puede reiniciar la contraseña del estudiante. | 403 / 409 / 400 |
-| RN-02 | Un ejercicio es válido si: tema existente, nivel en rango, enunciado de 10–500 caracteres, explicación de 10–`EXPLANATION_MAX_LENGTH` (120) caracteres, exactamente `OPTIONS_PER_EXERCISE` opciones no vacías y distintas, `correct_option` dentro del rango. | 400 / 404 |
-| RN-03 | Estados de ejercicio: `draft → published → archived`. Solo se edita en `draft`. Solo los `published` aparecen en la práctica. `archived` es final. Cualquier otra transición → 409. | 409 |
+| RN-02 | Un ejercicio es válido si: tema existente, nivel en rango, enunciado de 10–500 caracteres, explicación de 10–`EXPLANATION_MAX_LENGTH` (120) caracteres, exactamente `OPTIONS_PER_EXERCISE` opciones no vacías, distintas y de hasta `OPTION_MAX_LENGTH` (100) caracteres, `correct_option` dentro del rango. Se revisa al crear, al editar y al publicar. | 400 / 404 |
+| RN-03 | Estados de ejercicio: `draft → published → archived`. Solo se edita en `draft`. Solo los `published` aparecen en la práctica. `archived` es final. Cualquier otra transición → 409. Por eso un ejercicio ya respondido nunca se edita: se archiva y se crea otro. Una pregunta ya entregada se puede responder aunque se archive. | 409 |
 | RN-04 | Para iniciar una sesión, el tema debe tener al menos `MIN_PUBLISHED_TO_PRACTICE` ejercicios publicados. Un estudiante tiene como máximo **una** sesión `in_progress` por tema. El nivel inicial es el `final_level` de su última sesión completada en ese tema, o `MIN_LEVEL` si no tiene. | 409 / 404 |
 | RN-05 | **Siguiente pregunta:** un ejercicio `published` del tema, del `current_level`, que no se haya usado en la sesión. Si no queda ninguno en ese nivel, se usa el nivel más cercano disponible. La respuesta **nunca** incluye `correct_option` ni `explanation`. Si ya hay una pregunta pendiente, se devuelve la misma (no se "salta" preguntas pidiendo otra). | 409 si la sesión no está `in_progress` |
 | RN-06 | **Responder:** solo el dueño de la sesión, solo la pregunta pendiente (`current_exercise_id`) y solo una vez. La respuesta devuelve `isCorrect`, `correctOption` y `explanation`. El intento es **inmutable**. | 403 / 409 / 400 |
 | RN-07 | **Adaptación de dificultad:** `STREAK_TO_LEVEL_UP` aciertos seguidos → sube un nivel (máx. `MAX_LEVEL`); `STREAK_TO_LEVEL_DOWN` errores seguidos → baja un nivel (mín. `MIN_LEVEL`). Al cambiar de nivel, las dos rachas vuelven a 0. Un acierto corta la racha de errores y un error corta la de aciertos. Cuentan todas las respuestas de la sesión, también las de preguntas de otro nivel (RN-05) y la última, que puede cambiar el `final_level` (RN-08). Las rachas no pasan de una sesión a otra. | — |
 | RN-08 | Al crear la sesión se guarda su total de preguntas: el mínimo entre `PRACTICE_SESSION_SIZE` y los ejercicios publicados del tema. La sesión pasa a `completed` al responder ese total o cuando no quedan ejercicios disponibles (por ejemplo, si se archivaron). Se guarda `final_level` y `needs_reinforcement = (aciertos / respondidas × 100) < REINFORCEMENT_THRESHOLD_PERCENT`. | — |
-| RN-09 | **Anti-IDOR:** un `student` solo ve sus sesiones y su progreso; un `teacher` solo ve estudiantes de **sus** cursos. Acceso a recurso ajeno → 403. | 403 |
+| RN-09 | **Anti-IDOR:** un `student` solo ve sus sesiones y su progreso; un `teacher` solo ve estudiantes de **sus** cursos y solo ve, edita, publica y archiva los ejercicios que **él creó**. Acceso a recurso ajeno → 403. | 403 |
 | RN-10 | **Protección de menores:** solo datos ficticios en desarrollo y pruebas; la API nunca devuelve `password_hash`; los logs no registran respuestas ni nombres de estudiantes; las observaciones privadas del docente sobre un estudiante se guardan cifradas (AES-256-GCM) y solo las lee quien las escribió. | — |
 | RN-11 | Nada se borra físicamente: los ejercicios se archivan y las sesiones e intentos se conservan (trazabilidad del progreso). | — |
 
@@ -228,7 +229,14 @@ Como **estudiante**, quiero que la dificultad suba cuando acierto seguido y baje
 - Si mi última respuesta completa una racha, también cambia mi nivel final, y la próxima práctica del tema empieza ahí.
 
 ### HU-05 Crear y publicar ejercicios — *Should* — Sprint 2
-Como **docente**, quiero crear ejercicios sin publicar (`draft`), revisarlos y publicarlos, para adaptar la práctica a lo que avanzo en clase. (RN-02, RN-03)
+Como **docente**, quiero crear ejercicios sin publicar (`draft`), revisarlos y publicarlos, para adaptar la práctica a lo que avanzo en clase. (RN-02, RN-03, RN-09)
+- Dado un tema existente, cuando guardo un ejercicio válido, entonces queda en `draft` y ningún estudiante lo ve.
+- Dado un dato inválido, entonces veo qué campo corregir (400) y no se guarda nada.
+- Dado un ejercicio en `draft`, puedo editarlo; cuando lo publico y confirmo, entra en las prácticas de ese tema, en todos los cursos.
+- Dado un ejercicio publicado o archivado, no puedo editarlo (409). Uno publicado se puede archivar y deja de salir en las prácticas.
+- Dado un ejercicio de otro docente, entonces recibo 403 y no cambia nada.
+- Si al archivar el tema queda con menos de `MIN_PUBLISHED_TO_PRACTICE` publicados, deja de ofrecerse; la pantalla lo avisa antes de confirmar.
+- Los temas son los que ya existen: crear temas no es parte de esta historia.
 
 ### HU-06 Crear cuentas de mis estudiantes — *Should* — Sprint 2
 Como **docente**, quiero crear las cuentas de mis estudiantes con nombre + inicial y un usuario, para que puedan entrar sin usar correo personal. (RN-01)

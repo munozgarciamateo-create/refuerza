@@ -38,6 +38,25 @@ const routes = [
     meta: { role: ROLES.TEACHER },
   },
   {
+    path: '/docente/ejercicios',
+    name: 'ejercicios',
+    component: () => import('../views/ExercisesView.vue'),
+    meta: { role: ROLES.TEACHER },
+  },
+  {
+    path: '/docente/ejercicios/nuevo',
+    name: 'nuevo-ejercicio',
+    component: () => import('../views/ExerciseFormView.vue'),
+    meta: { role: ROLES.TEACHER },
+  },
+  {
+    path: '/docente/ejercicios/:exerciseId(\\d+)/editar',
+    name: 'editar-ejercicio',
+    component: () => import('../views/ExerciseFormView.vue'),
+    props: true,
+    meta: { role: ROLES.TEACHER },
+  },
+  {
     path: '/temas',
     name: 'temas',
     component: () => import('../views/StudentTopicsView.vue'),
