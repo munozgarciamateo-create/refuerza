@@ -77,6 +77,31 @@ curl -fsS http://localhost:3001/api/health
 
 Después del health, abre la app en el navegador e inicia sesión con una cuenta de demo.
 
+## Límite del plan gratis de Render: los datos se borran
+
+En el plan gratis, el disco de Render es temporal. La base SQLite vuelve a empezar desde la semilla ficticia cada vez que:
+
+- se publica una versión nueva (deploy) o se hace un rollback,
+- el servicio se reinicia,
+- o el servicio **se duerme**, después de unos 15 minutos sin visitas ([documentación de Render](https://render.com/docs/free)).
+
+**Qué se pierde:** las prácticas, las cuentas y los ejercicios que creó el docente, las contraseñas reiniciadas y las observaciones.
+**Qué vuelve solo:** las cuentas, los cursos, los temas y los ejercicios de la semilla (`docs/dominio.md` §9).
+
+Para una demo está bien, porque todo es ficticio. **Para un colegio real no alcanza:** haría falta un plan de pago con disco
+persistente, o una base de datos externa, y además copias de seguridad. Con disco persistente se puede seguir usando SQLite;
+una base externa obliga a cambiar `backend/src/db/` y `backend/src/models/`.
+
+### Consejos para la demo
+
+1. Haz el último deploy con tiempo y **no juntes nada a `main` después**: cada cambio en `main` publica de nuevo y borra los datos.
+2. Espera a que el deploy termine y corre el smoke test.
+3. **Recién entonces** haz las prácticas de ejemplo, para que el panel del docente tenga algo que mostrar.
+4. Hazlas poco antes de presentar y deja la app en uso. Si pasa unos 15 minutos sin visitas, se duerme y hay que repetirlas.
+5. Justo antes de empezar, entra como docente y comprueba que los datos siguen ahí.
+
+Plan B: con Docker Compose en una computadora los datos no se borran al reiniciar, porque viven en el volumen `refuerza-data`.
+
 ## Runbook de rollback
 
 Usa este runbook cuando el smoke test falla o la nueva versión tiene un error grave.

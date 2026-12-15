@@ -5,6 +5,9 @@ Proyecto: **Refuerza**, plataforma de práctica personalizada para colegios de s
 Se construye siguiendo el **Taller de Desarrollo Asistido por IA** (guía de OpenCode,
 adaptada a Claude Code en `GUIA-CLAUDE-CODE.md`).
 
+**Estado al 2026-12-15:** `main` tiene 8 de las 9 historias de usuario, y la app está publicada en
+https://refuerza.onrender.com. Solo queda la HU-07 (ver mi progreso), que no está empezada.
+
 ## 0. Cambio de dominio (2026-12-10)
 
 El kit se armó al principio para "reservas de laboratorio" (LabReserva). Al revisar el
@@ -28,89 +31,70 @@ Proyecto Integrador, el equipo lo cambió a la línea 2 (práctica personalizada
   de aciertos), sin corregir a mano.
 - Datos de menores: solo nombre + inicial y un usuario; nada de datos reales; cada rol ve solo lo suyo.
 
-**Sprint 1 (incremento pequeño):** HU-01 iniciar sesión, HU-02 practicar con
-retroalimentación inmediata, HU-03 panel "quién necesita refuerzo".
+- El docente también crea y publica ejercicios, crea las cuentas de sus estudiantes, reinicia
+  contraseñas y anota observaciones privadas, que se guardan cifradas.
 
 ## 2. Dónde está cada cosa
 
-| Qué | Dónde |
-|---|---|
-| App de referencia | `~/Desktop/medapp` |
-| Tu proyecto (repo Git) | `~/Desktop/refuerza` |
-| Guía del taller adaptada a Claude Code | `GUIA-CLAUDE-CODE.md` |
-| Reglas del proyecto | `AGENTS.md` (Claude lo carga vía `CLAUDE.md`) |
-| Negocio, historias de usuario, RNF | `docs/dominio.md` |
-| Contrato de la API | `docs/api.md` |
-| Prompts por sprint e historia | `docs/prompts-parte1.md` |
-| Bitácora de prompts | `docs/prompts-log.md` |
+El mapa de los documentos, y cómo correr la app y las pruebas, están en el [`README.md`](../README.md).
 
-## 3. Lo que ya está hecho ✅
+## 3. Historias de usuario
 
-**Taller 1.1 — Explorar MedApp**
-- Node.js y Claude Code instalados; MedApp clonado y corriendo (`localhost:3001` y `:5173`).
-- Leídos los capítulos 2, 5 y 6 de la guía de IA.
-- Hallazgos de seguridad en MedApp (útiles para la Parte 2 y la defensa): el registro acepta
-  `"role":"doctor"`; `JWT_SECRET` con valor por defecto; token de 7 días; `/health` no revisa la BD.
+| Historia | Estado | Pull request |
+|---|---|---|
+| HU-01 Iniciar sesión | ✅ En `main` | #19 y #20 |
+| HU-02 Practicar con retroalimentación inmediata | ✅ En `main` | #21 y #22 |
+| HU-03 Ver quién necesita refuerzo | ✅ En `main` | #36 y #37 |
+| HU-04 Dificultad adaptativa | ✅ En `main` | #38 |
+| HU-05 Crear y publicar ejercicios | ✅ En `main` | #41 |
+| HU-06 Crear cuentas de estudiantes | ✅ En `main` | #40 |
+| HU-07 Ver mi progreso | ⬜ Sin empezar (prioridad *Could*) | — |
+| HU-08 Observaciones privadas cifradas | ✅ En `main` | #39 |
+| HU-09 Reiniciar la contraseña de un estudiante | ✅ En `main` | #40 |
 
-**Taller 1.2 — Kit de contexto** → commit `3d53ba5`.
+## 4. Base técnica
 
-**Sprint 0 (en curso)**
-- Claude Code preparado: `/add-dir ../medapp`, auto-memory apagada, plan mode + aprobación manual.
-- M0 esqueleto → `aa07b35`. Actualización vite 8 / vitest 5 por `npm audit` → `0fab179`.
-- Cambio de dominio a Refuerza → `9ccd2db`. M0b renombrar en el código → `e1abc7e`.
-- Carpeta renombrada a `~/Desktop/refuerza`.
-
-**Bitácora:** iteración 1 escrita; iteración 2 por escribir.
-
-## 4. Plan de trabajo (por sprints)
-
-Decisión del equipo (2026-12-10): en lugar de construir capa por capa (M1–M9), se trabaja
-como pide el Proyecto Integrador:
-- **Sprint 0** = base técnica que no depende de las entrevistas, **incluidos pipeline y despliegue**.
-- **Sprint 1** = una historia de usuario a la vez, de punta a punta, en su rama con pull request.
-- Dentro de cada historia se mantiene **un prompt por capa** (taller: "módulo por módulo").
-
-Prompts de todo en `docs/prompts-parte1.md`.
-
-### Sprint 0 — preparación (sin entrevistas)
 | Tarea | Estado |
 |---|---|
-| M0 / M0b esqueleto y renombre | ✅ |
-| S0-1 Base de datos + semilla ficticia | ⏳ ahora |
-| S0-2 Utilidades | |
-| S0-3 Middleware + `/health` real | |
-| S0-4 Repo en GitHub + colaboradores | |
-| S0-5 Pipeline CI (tests, ESLint, `npm audit`, Semgrep) | |
-| S0-6 Despliegue automático del esqueleto | |
-| S0-7 C4 + tablero (GitHub Projects) con el backlog | |
+| Esqueleto, base de datos, semilla ficticia, validaciones y permisos (Sprint 0) | ✅ |
+| CI con lint, pruebas, `npm audit`, build y Semgrep | ✅ |
+| Despliegue automático en Render, solo si el CI de `main` pasa | ✅ |
+| Docker Compose e imagen en GHCR | ✅ |
+| Ensayo de rollback | Etiquetas `v1.0.0` y `v1.1.0` creadas. El ensayo está pendiente de comprobar: no hay registro |
+| Pruebas | ✅ 661 del servidor y 196 de las pantallas pasan (detalle en [`qa-plan.md`](qa-plan.md) §13) |
+| Riesgos de seguridad | ✅ De 14 riesgos, 13 están en Hecho y 1 aceptado, R-04 ([`security-plan.md`](security-plan.md)) |
 
-**En paralelo:** entrevistas a docentes y estudiantes de secundaria → User Personas y mapas de empatía →
-ajustar historias, constantes y RNF de `docs/dominio.md`.
+## 5. Lo que falta
 
-### Sprint 1 — incremento (después de las entrevistas)
-| Historia | Rama |
-|---|---|
-| HU-01 Iniciar sesión | `feature/hu-01-login` |
-| HU-02 Practicar con retroalimentación inmediata | `feature/hu-02-practica` |
-| HU-03 Ver quién necesita refuerzo | `feature/hu-03-panel-refuerzo` |
+1. **Bitácora:** [`prompts-log.md`](prompts-log.md) tiene escritas las iteraciones 1 y 3. La 2 está a medias y de la 4 a la
+   10 están vacías. La meta es 10, repartidas entre desarrollo, pruebas y pipeline.
+2. **Pruebas:** los casos 42 y 50 del plan de pruebas, y las pruebas a mano (celular, teclado e internet lento).
+3. **Confirmar con el docente** el umbral de 60 % y el aviso "Esta práctica no afecta tu nota".
+4. **Decidir en equipo** quién hace las pruebas a mano y quién mantiene el registro de defectos.
+5. **Demo:** hacer las prácticas de ejemplo después del último deploy ([`operaciones.md`](operaciones.md)).
+6. **HU-07**, si queda tiempo.
 
-Cada error real de la IA → una entrada en `docs/prompts-log.md` (meta: 10, entre desarrollo, pruebas y pipeline).
+## 6. Entregables del Proyecto Integrador
 
-### Después (Taller Partes 2 y 3 / Sprint 2)
-- `/tdd` para **RN-07 (dificultad adaptativa, HU-04)**; `docs/qa-plan.md` con bitácora de defectos.
-- `/audit-sec` + matriz de 6+ amenazas en `docs/security-plan.md` (IDOR entre cursos, filtrar la
-  respuesta correcta, fuerza bruta en login, XSS en enunciados, JWT, datos de menores); hardening con
-  `security.test.js`; "Guardrails de Seguridad" en `AGENTS.md`.
-- Docker + GHCR (`docker.yml`), `docs/operaciones.md` (smoke test, rollback `v1.1.0 → v1.0.0`),
-  mantenimiento cruzado con otro equipo.
+| Entregable | Dónde está | Estado |
+|---|---|---|
+| 1. Requisitos y Design Thinking | [`dominio.md`](dominio.md) | ✅ Requisitos. El Informe de Design Thinking no está en el repositorio: pendiente de comprobar |
+| 2. Arquitectura y seguridad | [`arquitectura.md`](arquitectura.md) y [`security-plan.md`](security-plan.md) | ✅ |
+| 3. Tablero ágil | GitHub Projects, capturas y retrospectivas | Pendiente de comprobar: no hay nada en el repositorio |
+| 4. Repositorio | Código, [`README.md`](../README.md) y declaración de uso de IA | ✅ README. Pendiente: se piden commits de **todos** y hoy salen de una sola cuenta |
+| 5. Bitácora (10 entradas) | [`prompts-log.md`](prompts-log.md) | ⏳ Incompleta |
+| 6. Despliegue | https://refuerza.onrender.com | ✅ Pendiente de comprobar: captura del pipeline en verde |
+| Calidad | ESLint, Semgrep y `npm audit` en el CI | ✅ Pendiente de comprobar: revisión con IA de un pull request |
 
-### Entregables del Proyecto Integrador — dónde sale cada uno
-| Entregable | Sale de |
-|---|---|
-| 1. Requisitos y Design Thinking | Entrevistas + personas + mapas de empatía + `docs/dominio.md` (HU, RNF) |
-| 2. Arquitectura y seguridad | S0-7 `docs/arquitectura.md` (C4) + `docs/security-plan.md` |
-| 3. Tablero ágil | S0-7 GitHub Projects + capturas del Sprint 0 y del Sprint 1 + retrospectivas |
-| 4. Repositorio | Repo con commits de **todos** + **README** con instrucciones y declaración de uso de IA |
-| 5. Bitácora (10 entradas) | `docs/prompts-log.md` |
-| 6. Despliegue | S0-6 URL pública + captura del pipeline en verde |
-| Calidad | S0-5 (ESLint, Semgrep, `npm audit`) + **revisión con IA de un pull request** (hallazgos corregidos vs. falsos positivos) |
+## 7. Historia del proyecto
+
+- **2026-12-10:** el kit se armó para "reservas de laboratorio" (LabReserva). Al revisar el Proyecto Integrador, el equipo
+  cambió a la línea 2, práctica personalizada (commits `9ccd2db` y `e1abc7e`). Ese día se hizo también la base: datos,
+  validaciones y permisos.
+- **2026-12-11:** primera versión del plan de pruebas.
+- **2026-12-12:** CI, despliegue en Render y arquitectura C4.
+- **2026-12-14:** plan de seguridad, controles y pruebas de seguridad, Docker y operaciones.
+- **2026-12-15:** historias HU-01, 02, 03, 04, 05, 06, 08 y 09, y cierre de la documentación.
+
+La app de referencia del taller es MedApp. Al explorarla encontramos fallas que evitamos aquí: el registro aceptaba
+`"role":"doctor"`, `JWT_SECRET` tenía un valor por defecto, el token duraba 7 días y `/health` no revisaba la base de datos.
