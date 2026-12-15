@@ -43,6 +43,8 @@ Basado en la arquitectura de MedApp.
 - Antes de implementar o modificar endpoints, leer `docs/dominio.md` y `docs/api.md`.
 - Si cambias un endpoint, actualiza `docs/api.md` en el mismo commit.
 - Ante ambigüedad en los requisitos, preguntar antes de asumir.
+- Plan de pruebas, resultados y registro de defectos: `docs/qa-plan.md`.
+- Revisión de código con IA (hallazgos y decisiones): `docs/revision-ia.md`.
 - Errores de la IA y reglas nuevas derivadas: registrar en `docs/prompts-log.md`.
 
 ## Comandos del Equipo
@@ -57,7 +59,6 @@ Basado en la arquitectura de MedApp.
 - Auditoría: `cd backend && npm audit --audit-level=high` y `cd frontend && npm audit --audit-level=high`
 - Un cambio no está terminado hasta que todos estos pasan.
 
-<!-- Parte 2: agregar aquí "## Guardrails de Seguridad" con los controles implementados. -->
 ## Operación
 - **CI**: `.github/workflows/ci.yml` corre lint, tests, audit, build y Semgrep en cada push y PR. Las acciones de GitHub se fijan por SHA (Semgrep lo exige).
 - **Docker**: `Dockerfile` multi-etapa en la raíz (build de Vite + backend sin devDependencies, usuario `node`, `HEALTHCHECK` a `/api/health`). Ningún secreto en la imagen ni en `ARG`/`ENV`.
