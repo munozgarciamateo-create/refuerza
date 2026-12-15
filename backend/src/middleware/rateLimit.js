@@ -1,4 +1,4 @@
-// Límites con express-rate-limit: login (R-07) y reinicio de contraseñas (R-13).
+// Límites con express-rate-limit: login (R-07) y reinicio de contraseñas (R-14).
 // R-07: solo cuentan los fallos
 // (skipSuccessfulRequests): un aula entera puede entrar desde la misma IP.
 // La IP la decide `trust proxy` (TRUST_PROXY_HOPS). Nunca se registra el login ni la contraseña.
@@ -43,7 +43,7 @@ function createLoginRateLimiters() {
   ]
 }
 
-// R-13: cuenta todos los reinicios de un docente, también los fallidos. Va después de
+// R-14: cuenta todos los reinicios de un docente, también los fallidos. Va después de
 // `authenticate`: la clave es el id del token, así que cambiar de IP no lo esquiva.
 function createPasswordResetRateLimiter() {
   return rateLimit({

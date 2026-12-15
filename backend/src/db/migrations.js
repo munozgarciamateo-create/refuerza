@@ -9,6 +9,8 @@ const {
   ROLES,
   EXERCISE_STATUS,
   SESSION_STATUS,
+  ENCRYPTION_IV_BYTES,
+  ENCRYPTION_TAG_BYTES,
 } = require('../utils/constants')
 
 // Solo para valores internos de constants.js (nunca entrada del usuario).
@@ -105,6 +107,17 @@ const SCHEMA = `
     UNIQUE (session_id, exercise_id)
   );
 
+  -- HU-08: solo bytes cifrados (AES-256-GCM); el texto plano nunca llega a la base.
+  CREATE TABLE IF NOT EXISTS student_observations (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    student_id INTEGER NOT NULL REFERENCES users(id),
+    teacher_id INTEGER NOT NULL REFERENCES users(id),
+    ciphertext BLOB    NOT NULL CHECK (typeof(ciphertext) = 'blob' AND length(ciphertext) > 0),
+    iv         BLOB    NOT NULL CHECK (typeof(iv) = 'blob' AND length(iv) = ${ENCRYPTION_IV_BYTES}),
+    auth_tag   BLOB    NOT NULL CHECK (typeof(auth_tag) = 'blob' AND length(auth_tag) = ${ENCRYPTION_TAG_BYTES}),
+    created_at TEXT    NOT NULL DEFAULT (datetime('now'))
+  );
+
   CREATE INDEX IF NOT EXISTS idx_users_course           ON users(course_id);
   CREATE INDEX IF NOT EXISTS idx_courses_teacher        ON courses(teacher_id);
   CREATE INDEX IF NOT EXISTS idx_exercises_pick         ON exercises(topic_id, status, level);
@@ -112,6 +125,7 @@ const SCHEMA = `
   CREATE UNIQUE INDEX IF NOT EXISTS uq_sessions_one_in_progress
     ON practice_sessions(student_id, topic_id) WHERE status = '${SESSION_STATUS.IN_PROGRESS}';
   CREATE INDEX IF NOT EXISTS idx_attempts_session       ON attempts(session_id);
+  CREATE INDEX IF NOT EXISTS idx_observations_student   ON student_observations(student_id, teacher_id);
 `
 
 // CREATE TABLE IF NOT EXISTS no cambia una tabla que ya existe: las bases creadas antes de HU-02a

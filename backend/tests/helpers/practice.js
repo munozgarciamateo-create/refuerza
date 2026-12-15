@@ -119,7 +119,7 @@ function insertPractice({
   return Number(result.lastInsertRowid)
 }
 
-// Docente nuevo con un curso propio: cada prueba tiene su contador de reinicios (R-13).
+// Docente nuevo con un curso propio: cada prueba tiene su contador de reinicios (R-14).
 function createTeacher() {
   teacherCounter += 1
   const login = `docente.ficticio.${teacherCounter}@refuerza.test`

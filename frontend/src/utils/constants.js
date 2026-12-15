@@ -69,6 +69,9 @@ export const USERNAME_PATTERN = new RegExp(`^[a-z0-9._]{${USERNAME_MIN_LENGTH},$
 export const MIN_PASSWORD_LENGTH = 8
 export const MAX_PASSWORD_BYTES = 72
 
+// Igual que en el backend (docs/dominio.md §4); el servidor lo vuelve a comprobar.
+export const OBSERVATION_MAX_LENGTH = 500
+
 export const MESSAGES = Object.freeze({
   INCOMPLETE_DATA: 'Escribe tu usuario y tu contraseña.',
   NO_CONNECTION: 'No pudimos conectarnos. Revisa tu internet e intenta de nuevo.',
@@ -85,5 +88,7 @@ export const MESSAGES = Object.freeze({
   INVALID_USERNAME: `Usa de ${USERNAME_MIN_LENGTH} a ${USERNAME_MAX_LENGTH} letras minúsculas sin tilde, números, punto o guion bajo.`,
   SHORT_PASSWORD: `Usa al menos ${MIN_PASSWORD_LENGTH} caracteres.`,
   LONG_PASSWORD: 'La contraseña es demasiado larga.',
+  EMPTY_OBSERVATION: 'Escribe la observación antes de guardar.',
+  OBSERVATION_SAVED: 'Observación guardada.',
   TOPIC_WITHOUT_EXERCISES: 'Este tema todavía no tiene ejercicios suficientes.',
 })

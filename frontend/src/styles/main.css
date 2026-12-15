@@ -55,7 +55,8 @@ label {
   color: var(--color-texto-suave);
 }
 
-input {
+input,
+textarea {
   width: 100%;
   min-height: var(--alto-control);
   padding: 0 12px;
@@ -64,6 +65,12 @@ input {
   font: inherit;
   color: var(--color-texto);
   background: var(--color-fondo);
+}
+
+textarea {
+  display: block;
+  padding: 12px;
+  resize: vertical;
 }
 
 .campo {
@@ -101,6 +108,7 @@ input {
 }
 
 input:focus-visible,
+textarea:focus-visible,
 .opcion:focus-visible,
 .boton:focus-visible {
   outline: 3px solid var(--color-foco);

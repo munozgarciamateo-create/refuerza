@@ -47,7 +47,7 @@ const LOGIN_RATE_WINDOW_MS = LOGIN_RATE_WINDOW_MINUTES * SECONDS_PER_MINUTE * MS
 const MAX_FAILED_LOGINS_PER_ACCOUNT = 5
 const MAX_FAILED_LOGINS_PER_IP = 50
 
-// Reinicios de contraseña por docente (docs/security-plan.md R-13). Cuentan todos, también los fallidos.
+// Reinicios de contraseña por docente (docs/security-plan.md R-14). Cuentan todos, también los fallidos.
 const PASSWORD_RESET_WINDOW_MINUTES = 15
 const PASSWORD_RESET_WINDOW_MS = PASSWORD_RESET_WINDOW_MINUTES * SECONDS_PER_MINUTE * MS_PER_SECOND
 const MAX_PASSWORD_RESETS_PER_TEACHER = 10
@@ -59,6 +59,16 @@ const DEFAULT_TRUST_PROXY_HOPS = 0
 const BYTES_PER_KB = 1024
 const MAX_JSON_BODY_KB = 5
 const MAX_JSON_BODY_BYTES = MAX_JSON_BODY_KB * BYTES_PER_KB
+
+// Observaciones privadas del docente (HU-08). El máximo cabe en MAX_JSON_BODY_BYTES aunque cada
+// carácter ocupe varios bytes.
+const OBSERVATION_MIN_LENGTH = 1
+const OBSERVATION_MAX_LENGTH = 500
+
+// Cifrado de las observaciones (docs/security-plan.md R-13): AES-256-GCM.
+const ENCRYPTION_KEY_BYTES = 32
+const ENCRYPTION_IV_BYTES = 12
+const ENCRYPTION_TAG_BYTES = 16
 
 // Campos extra que un 409 puede mostrar (docs/security-plan.md R-06).
 const CONFLICT_EXTRA_ALLOWED_FIELDS = Object.freeze(['sessionId'])
@@ -145,6 +155,11 @@ module.exports = {
   BYTES_PER_KB,
   MAX_JSON_BODY_KB,
   MAX_JSON_BODY_BYTES,
+  OBSERVATION_MIN_LENGTH,
+  OBSERVATION_MAX_LENGTH,
+  ENCRYPTION_KEY_BYTES,
+  ENCRYPTION_IV_BYTES,
+  ENCRYPTION_TAG_BYTES,
   CONFLICT_EXTRA_ALLOWED_FIELDS,
   HTTP_STATUS,
   HTTP_CLIENT_ERROR_MIN,

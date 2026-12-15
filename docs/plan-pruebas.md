@@ -37,6 +37,7 @@ Lo que queremos lograr:
 - **Las reglas de la app:** por ejemplo, cuántas preguntas tiene una práctica o cuándo un estudiante necesita ayuda.
 - **El inicio de sesión:** que cada persona entre con su usuario y vea solo lo que le toca según sea estudiante o profesor.
 - **La práctica:** empezar una práctica, recibir una pregunta, responderla y ver si acertó, con la explicación.
+- **La dificultad que se adapta:** que el nivel suba o baje según cómo responde el estudiante.
 - **El panel del profesor:** ver a sus estudiantes y saber quién necesita refuerzo.
 - **Las cuentas de los estudiantes:** que el profesor las cree en su curso y pueda reiniciar una contraseña olvidada.
 - **Las pantallas:** inicio de sesión, temas, práctica, resumen y panel del profesor.
@@ -46,7 +47,6 @@ Lo que queremos lograr:
 
 ### Lo que no vamos a probar por ahora
 
-- **Que la dificultad cambie según cómo le va al estudiante:** todavía no la construimos; la probaremos en el siguiente sprint.
 - **Crear ejercicios y otras funciones:** están planeadas para más adelante.
 - **Muchísimos usuarios al mismo tiempo:** es un proyecto académico, no lo necesitamos.
 - **Datos reales de estudiantes:** nunca. Todas las pruebas usan datos inventados para cuidar a los menores.
@@ -64,6 +64,8 @@ Revisamos funciones sueltas, sin abrir la app completa.
 
 - **Ya está hecho:** las validaciones (por ejemplo, que una respuesta sea una opción válida), el cálculo
   del porcentaje de aciertos, cuándo un estudiante necesita ayuda, las reglas de la base de datos y la lógica de iniciar sesión, de practicar y de ver el progreso.
+- **Ya está hecho (HU-04, RN-07):** `difficulty.service.test.js` revisa cuándo sube o baja el nivel, justo antes y
+  justo en el límite, y los topes; `practice.service.test.js`, que el nivel nuevo se use en la siguiente pregunta y en la próxima práctica.
 
 Cada prueba usa una base de datos de prueba que se crea y se borra sola, así ninguna prueba afecta a otra.
 
@@ -102,6 +104,10 @@ Se prueban con Vitest y `@vue/test-utils` en `frontend/tests/`, sin llamadas rea
     el total real (por ejemplo, 5 de 5); una práctica terminada (409) lleva al resumen; los errores se muestran
     sin detalles técnicos y un texto con HTML se muestra como texto (R-11).
   - `practice.utils.test.js`: orden de las materias, letras de las opciones y porcentaje redondeado.
+- **Ya está hecho (HU-04, dificultad adaptativa):**
+  - `PracticeView.test.js`: se ve el nivel del estudiante aunque la pregunta sea de otro nivel; al subir o bajar sale
+    un aviso, también en la última respuesta; si el nivel no cambia, no hay aviso.
+  - `practice.utils.test.js`: el texto del aviso al subir y al bajar.
 - **Ya está hecho (mala señal, RNF-03):**
   - `router.test.js` y `App.test.js`: si al recargar no hay internet o el servidor falla, la sesión no se cierra;
     se ve "Sin conexión. Revisa tu internet e intenta de nuevo." y "Reintentar" vuelve a la misma pantalla.
@@ -126,17 +132,24 @@ Se prueban con Vitest y `@vue/test-utils` en `frontend/tests/`, sin llamadas rea
     el navegador y desaparece al pasar a otro estudiante; los errores (403, 429, 500) se entienden.
   - `CourseProgressView.test.js` y `router.test.js`: el botón abre el formulario de ese curso y solo el profesor entra.
 
+- **Ya está hecho (HU-08, observaciones privadas):**
+  - `StudentObservations.test.js`: lista con fecha; guardar la pone primera y avisa; vacía no se envía; no se
+    envía dos veces; si falla, no se pierde lo escrito; un texto con HTML se muestra como texto (R-11); no queda
+    nada guardado en el navegador.
+  - `StudentPracticesView.test.js`: si las observaciones no cargan, las prácticas se siguen viendo.
+
 ### 4.4 Primero la prueba, después el código (TDD)
 
 Para las funciones nuevas, primero escribimos la prueba, comprobamos que falla y recién después
 escribimos el código. Así sabemos que la prueba de verdad revisa algo.
-La primera vez lo haremos con la dificultad que se adapta al estudiante.
+Así hicimos la dificultad que se adapta al estudiante (HU-04).
 
 ### 4.5 Pruebas de seguridad
 
 - Revisar que no se pueda entrar con una sesión falsa o vencida.
 - Revisar que nadie pueda ver o cambiar datos de otra persona.
 - Revisar que no se pueda meter código dañino en los textos.
+- **Ya está hecho (HU-08):** revisar que las observaciones del profesor estén cifradas en la base (R-13).
 - Herramientas automáticas que buscan fallas de seguridad en nuestro código y en los paquetes que usamos.
 
 ### 4.6 Prueba de la app completa (propuesta)
@@ -279,21 +292,45 @@ y **Falta** quiere decir que la vamos a hacer más adelante.
 | 64 | Que las fechas del panel salgan en hora de Bolivia | Una práctica hecha de noche aparece con el día correcto | Sí |
 | 65 | Que el panel muestre solo el nombre del estudiante | No aparece ningún otro dato suyo, y un nombre con código se ve como texto | Sí |
 
-### 6.10 Cuentas de estudiantes
+### 6.10 Dificultad que se adapta
 
 | # | Qué revisamos | Qué debería pasar | ¿Ya está? |
 |---|---------------|-------------------|-----------|
-| 66 | Que el profesor cree una cuenta en su curso | El estudiante puede entrar con ese usuario y esa contraseña | Sí |
-| 67 | Que no se creen cuentas en el curso de otro profesor | La app no deja pasar y no se guarda nada | Sí |
-| 68 | Que no se repita un usuario | Avisa que ya existe, también si dos cuentas se crean a la vez | Sí |
-| 69 | Que se pidan solo los datos necesarios | No pide correo y rechaza un apellido completo | Sí |
-| 70 | Que no se acepten contraseñas cortas | Con menos de 8 caracteres se rechaza | Sí |
-| 71 | Que los correos de los profesores se guarden en minúsculas | Un correo con mayúsculas se corrige | Sí |
-| 72 | Que reiniciar la contraseña funcione | La anterior ya no sirve y la temporal sí | Sí |
-| 73 | Que la contraseña temporal se vea una sola vez | Después de "Ya la anoté" no vuelve a aparecer ni queda guardada en el navegador | Sí |
-| 74 | Que nadie reinicie la contraseña de un estudiante ajeno | La app no deja pasar y la contraseña no cambia | Sí |
-| 75 | Que no se puedan hacer reinicios sin límite | Después de 10 en 15 minutos hay que esperar; otro profesor no se ve afectado | Sí |
-| 76 | Que nunca se muestre la contraseña cifrada | No aparece al crear la cuenta ni al reiniciar | Sí |
+| 66 | Que el nivel suba con 3 aciertos seguidos | Con 2 no cambia; con 3 sube un nivel | Sí |
+| 67 | Que el nivel baje con 2 errores seguidos | Con 1 no cambia; con 2 baja un nivel | Sí |
+| 68 | Que alternar aciertos y errores no cambie el nivel | Se queda en el mismo nivel | Sí |
+| 69 | Que el nivel no se pase de los topes | No sube de Avanzado ni baja de Básico | Sí |
+| 70 | Que la siguiente pregunta use el nivel nuevo | Es del nivel nuevo y llega sin la respuesta | Sí |
+| 71 | Que la última respuesta también cuente | Cambia el nivel final, y la próxima práctica empieza ahí | Sí |
+| 72 | Que se vea el nivel actual y se avise cuando cambia | Muestra el nivel con palabras y un mensaje al subir o bajar | Sí |
 
-**En resumen:** son **76 pruebas**. **73 ya están hechas** y funcionan; las otras **3** (42, 44 y 50)
+### 6.11 Observaciones privadas del profesor
+
+| # | Qué revisamos | Qué debería pasar | ¿Ya está? |
+|---|---------------|-------------------|-----------|
+| 73 | Que el profesor escriba una observación y la vea en el detalle del estudiante | Aparece primera, con su fecha | Sí |
+| 74 | Que el texto no se pueda leer en la base de datos | En la base solo está cifrado, y dos textos iguales se guardan distintos | Sí |
+| 75 | Que nadie más las lea ni las escriba | Otro profesor o un estudiante no pasan (403) y no se guarda nada | Sí |
+| 76 | Que no se acepten observaciones vacías o demasiado largas | Se rechazan; el máximo es 500 caracteres | Sí |
+| 77 | Que se note si alguien cambió una observación en la base | No se muestra un texto falso: sale un error general, sin detalles | Sí |
+| 78 | Que la app no encienda sin una clave de cifrado válida | Si falta o es corta, avisa cuál falta, sin mostrarla | Sí |
+| 79 | Que un error al guardar no borre lo escrito | El texto sigue en el campo y sale un mensaje simple | Sí |
+
+### 6.12 Cuentas de estudiantes
+
+| # | Qué revisamos | Qué debería pasar | ¿Ya está? |
+|---|---------------|-------------------|-----------|
+| 80 | Que el profesor cree una cuenta en su curso | El estudiante puede entrar con ese usuario y esa contraseña | Sí |
+| 81 | Que no se creen cuentas en el curso de otro profesor | La app no deja pasar y no se guarda nada | Sí |
+| 82 | Que no se repita un usuario | Avisa que ya existe, también si dos cuentas se crean a la vez | Sí |
+| 83 | Que se pidan solo los datos necesarios | No pide correo y rechaza un apellido completo | Sí |
+| 84 | Que no se acepten contraseñas cortas | Con menos de 8 caracteres se rechaza | Sí |
+| 85 | Que los correos de los profesores se guarden en minúsculas | Un correo con mayúsculas se corrige | Sí |
+| 86 | Que reiniciar la contraseña funcione | La anterior ya no sirve y la temporal sí | Sí |
+| 87 | Que la contraseña temporal se vea una sola vez | Después de "Ya la anoté" no vuelve a aparecer ni queda guardada en el navegador | Sí |
+| 88 | Que nadie reinicie la contraseña de un estudiante ajeno | La app no deja pasar y la contraseña no cambia | Sí |
+| 89 | Que no se puedan hacer reinicios sin límite | Después de 10 en 15 minutos hay que esperar; otro profesor no se ve afectado | Sí |
+| 90 | Que nunca se muestre la contraseña cifrada | No aparece al crear la cuenta ni al reiniciar | Sí |
+
+**En resumen:** son **90 pruebas**. **87 ya están hechas** y funcionan; las otras **3** (42, 44 y 50)
 las haremos al completar las pruebas de seguridad y probar la app completa.

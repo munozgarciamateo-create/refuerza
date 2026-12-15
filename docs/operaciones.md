@@ -25,7 +25,8 @@ El workflow `.github/workflows/docker.yml` publica una imagen en GHCR:
    ```bash
    cp .env.example .env
    ```
-   Pon una `JWT_SECRET` de al menos 32 caracteres y contraseñas de demo de al menos 8. Si falta
+   Pon una `JWT_SECRET` de al menos 32 caracteres, una `OBSERVATIONS_ENCRYPTION_KEY` (32 bytes en base64, el
+   comando está en `.env.example`) y contraseñas de demo de al menos 8. Si falta
    alguna, el servidor no arranca a propósito.
 2. Descarga la imagen de la versión que dice `REFUERZA_TAG` y levántala en segundo plano:
    ```bash
@@ -47,6 +48,11 @@ El workflow `.github/workflows/docker.yml` publica una imagen en GHCR:
 > y el límite por IP bloquearía a todos a la vez. Si se pone **más** alto que los proxies reales, cualquiera
 > podría inventar su IP con la cabecera `X-Forwarded-For` y saltarse el límite. Un valor que no sea un
 > entero ≥ 0 impide arrancar.
+
+> **`OBSERVATIONS_ENCRYPTION_KEY` (cifrado de observaciones, R-13).** Guárdala en un lugar seguro, aparte de las
+> copias de la base. Si se pierde o se cambia, las observaciones ya guardadas no se pueden leer. En Render la genera
+> la plataforma (`generateValue` en `render.yaml`): sincroniza el Blueprint **antes** de desplegar la primera versión
+> que la usa, o el servidor no arrancará.
 
 Para apagar: `docker compose down`. Los datos siguen en el volumen `refuerza-data`.
 `docker compose down -v` **borra** el volumen y con él la base de datos.

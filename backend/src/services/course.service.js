@@ -25,6 +25,13 @@ function findStudentOfCourse(course, studentId) {
   return { id: student.id, displayName: student.displayName }
 }
 
+// R-08: única puerta a un estudiante desde el panel, con los ids tal como llegan en la URL.
+function findOwnedStudent(teacherId, rawCourseId, rawStudentId) {
+  const courseId = parseValidId('id', rawCourseId)
+  const studentId = parseValidId('studentId', rawStudentId)
+  return findStudentOfCourse(findOwnedCourse(teacherId, courseId), studentId)
+}
+
 function findTopicOrFail(topicId) {
   const topic = topicModel.findTopicById(topicId)
   if (!topic) throw new NotFoundError('Tema no encontrado')
@@ -124,16 +131,14 @@ function toPracticeSummary(session) {
 }
 
 function getStudentPractices(teacherId, rawCourseId, rawStudentId) {
-  const courseId = parseValidId('id', rawCourseId)
-  const studentId = parseValidId('studentId', rawStudentId)
-  const student = findStudentOfCourse(findOwnedCourse(teacherId, courseId), studentId)
+  const student = findOwnedStudent(teacherId, rawCourseId, rawStudentId)
   const sessions = sessionModel.findSessionsByStudent(student.id).map(toPracticeSummary)
   return { student, sessions }
 }
 
 module.exports = {
   findOwnedCourse,
-  findStudentOfCourse,
+  findOwnedStudent,
   listCourses,
   getCourseProgress,
   getStudentPractices,

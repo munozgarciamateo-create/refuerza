@@ -64,7 +64,7 @@ Basado en la arquitectura de MedApp.
 - **Frontend en producción**: Express lo sirve desde `FRONTEND_DIST` (mismo dominio que la API, sin CORS). Sin esa variable (desarrollo y tests) no se monta.
 - **Salud**: `GET /api/health` (consulta real a SQLite); Render lo usa como `healthCheckPath`.
 - **Despliegue**: Render, plan gratis, según `render.yaml`. Auto-deploy apagado; el job `deploy` de CI llama al Deploy Hook con el SHA solo si `backend`, `frontend` y `semgrep` pasan en un push a `main`.
-- **Secretos**: `JWT_SECRET` lo genera Render; `SEED_TEACHER_PASSWORD` y `SEED_STUDENT_PASSWORD` se cargan en el panel de Render; `RENDER_DEPLOY_HOOK_URL` es secreto del environment `production` de GitHub. Nunca en el repo.
+- **Secretos**: `JWT_SECRET` y `OBSERVATIONS_ENCRYPTION_KEY` (cifra las observaciones; no cambiarla ni perderla) los genera Render; `SEED_TEACHER_PASSWORD` y `SEED_STUDENT_PASSWORD` se cargan en el panel de Render; `RENDER_DEPLOY_HOOK_URL` es secreto del environment `production` de GitHub. Nunca en el repo.
 - **Datos**: la demo usa `SEED_DEMO_DATA=true` (solo datos ficticios). El disco es efímero: cada reinicio o deploy borra el `.db` y la semilla idempotente lo recrea. El servicio se duerme tras ~15 min sin visitas.
 - Si un paquete nativo nuevo necesita script de instalación, aprobarlo con `npm install-scripts approve <pkg>` (queda en `allowScripts` de `package.json`); si no, `npm ci` lo omite y falla en CI.
 

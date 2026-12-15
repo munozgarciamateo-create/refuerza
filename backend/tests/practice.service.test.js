@@ -1,4 +1,4 @@
-// Unitarias de services/practice.service.js y topic.service.js (HU-02a: RN-04, RN-05, RN-06, RN-08, RN-09).
+// Unitarias de services/practice.service.js y topic.service.js (HU-02a y HU-04: RN-04 a RN-09).
 const {
   MIN_LEVEL,
   MAX_LEVEL,
@@ -299,18 +299,18 @@ describe('cierre de la sesión (RN-08)', () => {
   })
 
   it.each([
-    [3, true],
-    [4, false],
-    [6, false],
-    [0, true],
-  ])('con %i aciertos de 6 → completed y needsReinforcement = %s', (aciertos, necesitaRefuerzo) => {
+    [3, true, MIN_LEVEL],
+    [4, false, MIN_LEVEL],
+    [6, false, MAX_LEVEL],
+    [0, true, MIN_LEVEL],
+  ])('con %i aciertos de 6 → completed, needsReinforcement = %s y finalLevel = %i', (aciertos, necesitaRefuerzo, finalLevel) => {
     const { id } = start(seedTopicId())
     const { session } = play(id, aciertos, PRACTICE_SESSION_SIZE).at(-1).result
     expect(session).toMatchObject({
       status: SESSION_STATUS.COMPLETED,
       answeredCount: PRACTICE_SESSION_SIZE,
       correctCount: aciertos,
-      finalLevel: MIN_LEVEL,
+      finalLevel,
       needsReinforcement: necesitaRefuerzo,
       completedAt: expect.any(String),
     })
@@ -328,14 +328,95 @@ describe('cierre de la sesión (RN-08)', () => {
       needsReinforcement: necesitaRefuerzo,
     })
   })
+})
 
-  it('el nivel no cambia con rachas de aciertos ni de errores (RN-07 es HU-04)', () => {
-    insertCompletedSession(ANA, seedTopicId(), MIDDLE_LEVEL)
+describe('dificultad adaptativa (HU-04, RN-07)', () => {
+  function startAt(level, topicId = seedTopicId()) {
+    insertCompletedSession(ANA, topicId, level)
+    return start(topicId).id
+  }
+
+  // Responde en orden (true = acierto) y devuelve cada pregunta con su resultado.
+  function playAnswers(sessionId, answers) {
+    return answers.map((acierta) => answerNext(sessionId, acierta))
+  }
+
+  const levelsAfter = (jugadas) => jugadas.map(({ result }) => result.session.currentLevel)
+
+  it('sube un nivel justo al tercer acierto seguido', () => {
     const { id } = start(seedTopicId())
-    const niveles = play(id, STREAK_TO_LEVEL_UP, STREAK_TO_LEVEL_UP + STREAK_TO_LEVEL_DOWN).map(
-      ({ result }) => result.session.currentLevel,
-    )
-    expect(new Set(niveles)).toEqual(new Set([MIDDLE_LEVEL]))
+    const jugadas = play(id, STREAK_TO_LEVEL_UP, STREAK_TO_LEVEL_UP)
+    expect(levelsAfter(jugadas)).toEqual([MIN_LEVEL, MIN_LEVEL, MIDDLE_LEVEL])
+    expect(sessionRow(id)).toMatchObject({ correct_streak: 0, wrong_streak: 0 })
+  })
+
+  it('baja un nivel justo al segundo error seguido', () => {
+    const id = startAt(MAX_LEVEL)
+    const jugadas = play(id, 0, STREAK_TO_LEVEL_DOWN)
+    expect(levelsAfter(jugadas)).toEqual([MAX_LEVEL, MIDDLE_LEVEL])
+    expect(sessionRow(id)).toMatchObject({ correct_streak: 0, wrong_streak: 0 })
+  })
+
+  it('si alterna aciertos y errores, el nivel no cambia', () => {
+    const id = startAt(MIDDLE_LEVEL)
+    const jugadas = playAnswers(id, [true, true, false, true, false])
+    expect(new Set(levelsAfter(jugadas))).toEqual(new Set([MIDDLE_LEVEL]))
+  })
+
+  it('la pregunta siguiente ya es del nivel nuevo', () => {
+    const { id } = start(seedTopicId())
+    play(id, STREAK_TO_LEVEL_UP, STREAK_TO_LEVEL_UP)
+    expect(practice.getNextQuestion(ANA, id).level).toBe(MIDDLE_LEVEL)
+  })
+
+  it('cada intento guarda el nivel que tenía al responder, no el nuevo', () => {
+    const { id } = start(seedTopicId())
+    play(id, STREAK_TO_LEVEL_UP + 1, STREAK_TO_LEVEL_UP + 1)
+    expect(attemptRows(id).map((attempt) => attempt.level_at_attempt)).toEqual([
+      MIN_LEVEL,
+      MIN_LEVEL,
+      MIN_LEVEL,
+      MIDDLE_LEVEL,
+    ])
+  })
+
+  it('también cuentan las preguntas de otro nivel (RN-05)', () => {
+    const { id } = start(createTopic(levelsOf(MIN_PUBLISHED_TO_PRACTICE, MAX_LEVEL)))
+    const jugadas = play(id, STREAK_TO_LEVEL_UP, STREAK_TO_LEVEL_UP)
+    expect(jugadas.every(({ question }) => question.level === MAX_LEVEL)).toBe(true)
+    expect(levelsAfter(jugadas).at(-1)).toBe(MIDDLE_LEVEL)
+  })
+
+  it('la última respuesta también cambia el nivel final', () => {
+    const id = startAt(MAX_LEVEL)
+    const { session } = playAnswers(id, [true, true, true, true, false, false]).at(-1).result
+    expect(session).toMatchObject({
+      status: SESSION_STATUS.COMPLETED,
+      currentLevel: MIDDLE_LEVEL,
+      finalLevel: MIDDLE_LEVEL,
+    })
+  })
+
+  it('la práctica siguiente empieza en el nivel final y con las rachas en 0', () => {
+    const { id } = start(seedTopicId())
+    playAnswers(id, [true, true, true, false, true, true])
+    const siguiente = start(seedTopicId())
+    expect(siguiente.currentLevel).toBe(MIDDLE_LEVEL)
+    expect(sessionRow(siguiente.id)).toMatchObject({ correct_streak: 0, wrong_streak: 0 })
+  })
+
+  it('una respuesta repetida (409) no suma a la racha ni cambia el nivel', () => {
+    const { id } = start(seedTopicId())
+    const { question } = play(id, STREAK_TO_LEVEL_UP - 1, STREAK_TO_LEVEL_UP - 1).at(-1)
+    forcePendingExercise(id, question.exerciseId)
+    const antes = sessionRow(id)
+    const body = {
+      exerciseId: question.exerciseId,
+      chosenOption: optionFor(question.exerciseId, true),
+    }
+    expect(() => practice.answerQuestion(ANA, id, body)).toThrowError(ConflictError)
+    expect(sessionRow(id)).toEqual(antes)
+    expect(antes.correct_streak).toBe(STREAK_TO_LEVEL_UP - 1)
   })
 })
 

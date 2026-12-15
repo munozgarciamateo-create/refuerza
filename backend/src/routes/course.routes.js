@@ -1,6 +1,7 @@
 const express = require('express')
 const controller = require('../controllers/course.controller')
 const studentController = require('../controllers/student.controller')
+const observationController = require('../controllers/observation.controller')
 const { authenticate, authorize } = require('../middleware/auth')
 const { createPasswordResetRateLimiter } = require('../middleware/rateLimit')
 const { ROLES } = require('../utils/constants')
@@ -19,5 +20,7 @@ router.post(
   createPasswordResetRateLimiter(),
   studentController.resetPassword,
 )
+router.get('/:id/students/:studentId/observations', observationController.list)
+router.post('/:id/students/:studentId/observations', observationController.create)
 
 module.exports = router

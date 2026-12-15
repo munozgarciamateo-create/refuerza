@@ -3,7 +3,7 @@ const crypto = require('node:crypto')
 const bcrypt = require('bcryptjs')
 const userModel = require('../models/user.model')
 const { isUniqueViolation } = require('../models/transaction.model')
-const { findOwnedCourse, findStudentOfCourse } = require('./course.service')
+const { findOwnedCourse, findOwnedStudent } = require('./course.service')
 const {
   BCRYPT_ROUNDS,
   TEMP_PASSWORD_LENGTH,
@@ -45,9 +45,7 @@ function generateTemporaryPassword() {
 
 // Devuelve la contraseña temporal en claro esta única vez: en la base solo queda su hash.
 async function resetPassword(teacherId, rawCourseId, rawStudentId) {
-  const courseId = parseValidId('id', rawCourseId)
-  const studentId = parseValidId('studentId', rawStudentId)
-  const student = findStudentOfCourse(findOwnedCourse(teacherId, courseId), studentId)
+  const student = findOwnedStudent(teacherId, rawCourseId, rawStudentId)
   const temporaryPassword = generateTemporaryPassword()
   userModel.updateStudentPassword(student.id, await bcrypt.hash(temporaryPassword, BCRYPT_ROUNDS))
   return temporaryPassword

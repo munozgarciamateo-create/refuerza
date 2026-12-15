@@ -52,7 +52,7 @@ Mensajes comunes (middleware):
 | 409 | Conflicto de negocio: username duplicado, transición de estado inválida, sesión ya activa, pregunta ya respondida, tema sin ejercicios suficientes (solo con los campos extra permitidos: hoy `sessionId`) |
 | 413 | Cuerpo de la petición demasiado grande (más de 5 KB) |
 | 415 | Charset o codificación del cuerpo no soportados |
-| 429 | Demasiados intentos de login (R-07) o demasiados reinicios de contraseña (R-13): `"Demasiados intentos. Espera unos minutos."` |
+| 429 | Demasiados intentos de login (R-07) o demasiados reinicios de contraseña (R-14): `"Demasiados intentos. Espera unos minutos."` |
 | 500 | Error inesperado (mensaje genérico) |
 
 La API responde en **camelCase**; la base de datos usa **snake_case**. La conversión se hace
@@ -73,6 +73,7 @@ Para `teacher`: `{ "id": 1, "role": "teacher", "displayName": "Prof. Rosa Vargas
 ```
 `total` es el de la sesión (ver `Session`): en un tema con 5 ejercicios, la última es la "Pregunta 5 de 5".
 `level` es el del ejercicio; puede ser distinto de `currentLevel` si se agotó ese nivel (RN-05).
+La interfaz muestra `currentLevel`, el nivel del estudiante.
 
 `Session`:
 ```json
@@ -143,7 +144,7 @@ Solo temas con al menos `MIN_PUBLISHED_TO_PRACTICE` ejercicios publicados.
 | POST | `/practice-sessions` | student | Inicia sesión de práctica (RN-04) |
 | GET | `/practice-sessions/:id` | dueño (un `teacher` recibe 403; usa `/courses/:id/students/:studentId/practice-sessions`) | Estado/resumen de la sesión |
 | GET | `/practice-sessions/:id/next` | dueño | Pregunta actual o siguiente (RN-05) |
-| POST | `/practice-sessions/:id/answers` | dueño | Responde la pregunta pendiente (RN-06, RN-08) |
+| POST | `/practice-sessions/:id/answers` | dueño | Responde la pregunta pendiente (RN-06, RN-07, RN-08) |
 | GET | `/practice-sessions/mine` | student | Mis sesiones (`?topicId=` opcional) |
 
 Errores comunes de las rutas con `:id`, en este orden de revisión:
@@ -185,6 +186,10 @@ ejercicios publicados sin usar (en ese caso la sesión se completa en ese moment
   "explanation": "Se convierte 1/2 en 2/4 y se suma: 2/4 + 1/4 = 3/4.",
   "session": { ...Session } }
 ```
+`session.currentLevel` ya trae el nivel adaptado (RN-07): sube uno tras 3 aciertos seguidos y baja uno tras 2
+errores seguidos, siempre entre 1 y 3. La siguiente pregunta se elige con ese nivel. Las rachas son internas y no
+se devuelven. La última respuesta también puede cambiar el nivel, y `finalLevel` es el que queda después de ella.
+
 La sesión termina al llegar a `total` respuestas, o antes si ya no quedan ejercicios publicados sin usar.
 Entonces `session.status` es `completed` y trae `finalLevel` y `needsReinforcement`.
 
@@ -212,6 +217,8 @@ Solo `teacher`, y solo sobre **sus** cursos (RN-09). De cada estudiante se devue
 | GET | `/courses/mine` | Mis cursos |
 | GET | `/courses/:id/progress` | Estudiantes del curso con su resumen por tema (`?topicId=` opcional) |
 | GET | `/courses/:id/students/:studentId/practice-sessions` | Prácticas de un estudiante del curso |
+| GET | `/courses/:id/students/:studentId/observations` | Mis observaciones privadas sobre el estudiante (HU-08) |
+| POST | `/courses/:id/students/:studentId/observations` | Escribe una observación privada (HU-08) |
 
 Errores, en este orden de revisión:
 
@@ -224,6 +231,7 @@ Errores, en este orden de revisión:
 | Tema inexistente | 404 | `"Tema no encontrado"` |
 | `:studentId` no existe o no es un estudiante | 404 | `"Estudiante no encontrado"` |
 | El estudiante no es de ese curso (RN-09) | 403 | `"No tienes permiso para esta acción"` |
+| `text` faltante, vacío, que no es texto o de más de 500 caracteres (solo `POST …/observations`) | 400 | `"Datos inválidos"` + `details` (`field`: `text`) |
 
 ### `GET /courses/mine`
 `200` → `{ "courses": [ { "id": 1, "name": "3ro de Secundaria A", "studentCount": 2 } ] }`
@@ -261,6 +269,26 @@ Errores, en este orden de revisión:
 ] }
 ```
 `accuracyPercent` es `null` si todavía no respondió nada; `finalLevel` y `needsReinforcement` son `null` si está en curso.
+
+### `GET /courses/:id/students/:studentId/observations`
+`200` → de la más reciente a la más antigua; lista vacía si no hay.
+```json
+{ "observations": [
+  { "id": 7, "text": "Participa más cuando trabaja en grupo.", "createdAt": "2026-12-11T15:00:00.000Z" }
+] }
+```
+Solo salen las que escribió el docente del token. Un estudiante no puede leerlas (403).
+
+### `POST /courses/:id/students/:studentId/observations`
+```json
+{ "text": "Participa más cuando trabaja en grupo." }
+```
+`201` → `{ "observation": { "id": 7, "text": "...", "createdAt": "..." } }`
+
+- `text`: de 1 a 500 caracteres (`OBSERVATION_MAX_LENGTH`), sin contar los espacios de los extremos, que no se guardan.
+- Se guarda cifrado con AES-256-GCM (R-13). El texto cifrado, el IV y la etiqueta **nunca** salen por la API.
+- No se pueden editar ni borrar (RN-11).
+- Si un registro no se puede descifrar (clave cambiada o dato alterado), `GET` responde `500` con el mensaje genérico.
 
 ## Ejercicios (teacher) — Sprint 2
 
@@ -312,14 +340,14 @@ Errores, en este orden de revisión:
 | Error | Código | `error` |
 |---|---|---|
 | Rol `student` | 403 | `"No tienes permiso para esta acción"` |
-| Demasiados reinicios (R-13) | 429 | `"Demasiados intentos. Espera unos minutos."` |
+| Demasiados reinicios (R-14) | 429 | `"Demasiados intentos. Espera unos minutos."` |
 | `:id` o `:studentId` no es un entero positivo | 400 | `"Datos inválidos"` + `details` (`field`: `id` / `studentId`) |
 | Curso inexistente | 404 | `"Curso no encontrado"` |
 | Curso de otro docente (RN-09) | 403 | `"No tienes permiso para esta acción"` |
 | `:studentId` no existe o no es un estudiante | 404 | `"Estudiante no encontrado"` |
 | El estudiante no es de ese curso (RN-09) | 403 | `"No tienes permiso para esta acción"` |
 
-**Límite (R-13):** 10 reinicios por docente cada 15 minutos (`MAX_PASSWORD_RESETS_PER_TEACHER`); cuentan también los fallidos.
+**Límite (R-14):** 10 reinicios por docente cada 15 minutos (`MAX_PASSWORD_RESETS_PER_TEACHER`); cuentan también los fallidos.
 
 **Después de reiniciar:** un token que el estudiante ya tenía sigue valiendo hasta vencer (máximo 2 horas, R-04). Si agotó
 sus intentos de login, la contraseña nueva recibe 429 hasta que pase esa ventana de 15 minutos (R-07).
