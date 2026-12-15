@@ -23,10 +23,10 @@ actualiza cada vez que cerramos un riesgo. Todos los ejemplos usan datos fictici
 | R-04 | El servidor cree lo que dice el token sin revisar la base de datos. Si un estudiante cambia de curso, su pase sigue valiendo hasta que vence (#4, `backend/src/middleware/auth.js:42`) | Bajo | Aceptar | Lo aceptamos porque el token dura como máximo 2 horas (R-03), así que el problema se corrige solo en poco tiempo, y revisar la base en cada petición haría todo más lento. **Condición:** la pertenencia a un curso (RN-09) siempre se revisa en la base, nunca en el token | — | Aceptado |
 | R-05 | Los mensajes que llegan al servidor pueden ser muy grandes (hasta 100 KB, cuando 5 KB basta). Además, algunos errores del usuario (4xx) salen como "error del servidor" (500) (#5 `backend/src/app.js:14`, #6 `backend/src/middleware/error.js:40-46`) | Bajo | Mitigar | Fijar un tamaño máximo con una constante y responder esos errores con su código correcto (por ejemplo, 413) y un mensaje genérico | Ya hecho | Hecho |
 | R-06 | La respuesta de "conflicto" (409) copia tal cual los datos extra que recibe. En el futuro podría mostrar datos internos de una sesión (#7, `backend/src/middleware/error.js:21-22`) | Bajo | Mitigar | Dejar pasar solo los campos de una lista de permitidos (hoy, solo `sessionId`) | Ya hecho | Hecho |
-| R-07 | Alguien puede adivinar contraseñas probando sin límite de intentos, y los usuarios de la demo son públicos (#8, #9, sospecha (b)7) | Crítico | Mitigar | Limitar los intentos de inicio de sesión (respuesta 429). Configurar el proxy de Render (`trust proxy`) para que cada IP se cuente por separado. Dar el mismo mensaje, "Credenciales inválidas", en un tiempo parecido, exista o no el usuario. Tratar los emails sin distinguir mayúsculas | Sprint 1 | Pendiente |
+| R-07 | Alguien puede adivinar contraseñas probando sin límite de intentos, y los usuarios de la demo son públicos (#8, #9, sospecha (b)7) | Crítico | Mitigar | **Hecho (HU-01a):** `express-rate-limit` en `POST /api/auth/login` con dos límites que solo cuentan fallos: `MAX_FAILED_LOGINS_PER_ACCOUNT` (5) por IP + cuenta y `MAX_FAILED_LOGINS_PER_IP` (50) por IP, cada 15 min; responde 429 "Demasiados intentos. Espera unos minutos.". Así un aula que sale por una sola IP puede entrar, pero nadie prueba muchas claves ni muchas cuentas. La IP real sale de `TRUST_PROXY_HOPS` (1 en `render.yaml`, 0 por defecto; un valor no válido impide arrancar). Mismo mensaje "Credenciales inválidas" y comparación con bcrypt también contra un hash ficticio si el usuario no existe. Emails sin distinguir mayúsculas (`backend/src/middleware/rateLimit.js`, `backend/src/services/auth.service.js`) | Sprint 1 | Hecho |
 | R-08 | Alguien puede ver datos de otro estudiante o de un curso ajeno cambiando un número en la dirección (IDOR, RN-09; sospechas (b)1, 2 y 3) | Crítico | Mitigar | Cada ruta revisa en la base el rol **y** quién es el dueño. El docente solo ve sus cursos y el estudiante solo sus sesiones. Las rutas de docente llevan `authorize('teacher')` | Sprint 1 | Pendiente |
 | R-09 | El estudiante podría ver la respuesta correcta o la explicación antes de responder, o saltarse o repetir preguntas (RN-05, RN-06; sospechas (b)4 y 5) | Alto | Mitigar | Armar la pregunta solo con una lista de campos permitidos, sin `correctOption` ni `explanation`. Aceptar respuesta solo para la pregunta pendiente, y una sola vez | Sprint 1 | Pendiente |
-| R-10 | La API podría mostrar la contraseña cifrada (`passwordHash`) o más datos de menores de los necesarios (RN-10; sospechas (b)6 y 8) | Alto | Mitigar | Devolver los usuarios solo con una lista de campos permitidos. El progreso del curso muestra solo `displayName`. El token lleva solo `{ sub, role }` | Sprint 1 | Pendiente |
+| R-10 | La API podría mostrar la contraseña cifrada (`passwordHash`) o más datos de menores de los necesarios (RN-10; sospechas (b)6 y 8) | Alto | Mitigar | Devolver los usuarios solo con una lista de campos permitidos. El progreso del curso muestra solo `displayName`. El token lleva solo `{ sub, role }`. **Avance (HU-01a):** login y `/auth/me` ya usan la lista blanca de `backend/src/models/user.model.js` y el token lleva solo `{ sub, role }`; falta el progreso del curso (HU-03) | Sprint 1 | Pendiente |
 | R-11 | Ataques XSS en las pantallas Vue a través del enunciado, las opciones, la explicación o el nombre (sospecha (b)9) | Medio | Mitigar | Mostrar esos textos siempre con `{{ }}` y nunca con `v-html`. Revisar dónde se guarda el token cuando exista el inicio de sesión | Sprint 1 | Pendiente |
 | R-12 | Subir contraseñas o claves a GitHub | Alto | Mitigar | **Ya hecho:** las contraseñas vienen del entorno (`backend/src/db/seed-data.js:2`), `.env.example` no trae valores y `.gitignore` excluye los `.env`. Render genera `JWT_SECRET` y las contraseñas de la demo se cargan a mano en su panel (`render.yaml`). La URL de despliegue es un secreto de GitHub | Ya hecho | Hecho |
 
@@ -57,16 +57,18 @@ La auditoría confirmó en el código que estas protecciones ya están bien hech
   Sprint 1 (R-07 a R-11) se escriben con `/tdd` junto con cada endpoint.
 - R-04 (aceptado) no lleva prueba propia: lo cubre la prueba del máximo de 2 horas (R-03).
 - R-12 lo vigila el CI con Semgrep en cada push.
-- **Pruebas SE-01 a SE-03 (Taller A.4).** Todavía no hay rutas de inicio de sesión ni de práctica, así que
-  hoy prueban las piezas reales (`authenticate`, `authorize`, los validadores y el manejador de errores)
-  montadas en una app de prueba dentro de `security.test.js`:
+- **Pruebas SE-01 a SE-03 (Taller A.4).** Prueban las piezas reales (`authenticate`, `authorize`, los
+  validadores y el manejador de errores) montadas en una app de prueba dentro de `security.test.js` y, desde
+  HU-01a, también los endpoints reales `POST /api/auth/login` y `GET /api/auth/me`:
   - **SE-01 (autenticación), hoy:** un token vencido, alterado, firmado con otra clave, con `alg: "none"`,
     sin rol válido o enviado sin "Bearer" recibe 401 con un mensaje genérico, sin detalles de la librería
-    ni stack. **Sprint 1:** repetirlo con el inicio de sesión real y el límite de intentos (R-07).
+    ni stack. **Hecho (HU-01a):** con un token emitido por el login real, alterarlo o dejarlo vencer da 401 en
+    `/api/auth/me`, y el límite de intentos (R-07) tiene sus propias pruebas.
   - **SE-02 (roles e IDOR), hoy:** un estudiante en una ruta de docente recibe 403, y el rol se revisa antes
     que los datos. **Sprint 1:** que cada endpoint revise en la base quién es el dueño del recurso (R-08, RN-09).
   - **SE-03 (inyección y XSS), hoy:** `' OR '1'='1` y `<script>alert(1)</script>` nunca causan un 500 ni
     muestran stack en la API real. Los validadores rechazan textos vacíos, cortos o demasiado largos (400), y
     un texto con código se devuelve como dato JSON, sin ejecutarse. **Sprint 1:** probarlo en los endpoints
-    reales, con SQL parametrizado, y en las pantallas Vue (R-11).
+    reales, con SQL parametrizado, y en las pantallas Vue (R-11). **Hecho en el login:** esas cargas en `login` o
+    `password` dan 401 (o 400 si no son texto), nunca 500, y la respuesta no las repite.
 - Un riesgo pasa a **Hecho** solo cuando su prueba pasa en el CI.

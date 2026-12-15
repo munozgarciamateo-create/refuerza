@@ -10,6 +10,7 @@ const {
   SECONDS_PER_HOUR,
   MAX_JWT_EXPIRES_IN_SECONDS,
   DEFAULT_JWT_EXPIRES_IN,
+  DEFAULT_TRUST_PROXY_HOPS,
 } = require('./utils/constants')
 
 const DEFAULT_PORT = 3001
@@ -88,6 +89,20 @@ function resolveJwtExpiresIn(env) {
   return seconds
 }
 
+const NON_NEGATIVE_INTEGER_PATTERN = /^\d+$/
+
+// R-07: cuántos proxies hay delante (Render: 1). Define de qué IP sale cada petición para el
+// límite de intentos. Más saltos que proxies reales permitiría falsificar la IP con X-Forwarded-For.
+function resolveTrustProxyHops(env) {
+  const raw = typeof env.TRUST_PROXY_HOPS === 'string' ? env.TRUST_PROXY_HOPS.trim() : ''
+  if (raw === '') return DEFAULT_TRUST_PROXY_HOPS
+  const esEnteroNoNegativo = NON_NEGATIVE_INTEGER_PATTERN.test(raw)
+  if (!esEnteroNoNegativo) {
+    throw new Error('TRUST_PROXY_HOPS debe ser un número entero mayor o igual a 0')
+  }
+  return Number(raw)
+}
+
 function resolveDbFile(file) {
   if (file === MEMORY_DB) return MEMORY_DB
   return path.resolve(__dirname, '..', file)
@@ -108,6 +123,7 @@ const config = {
   frontendUrl: process.env.FRONTEND_URL || 'http://localhost:5173',
   seedDemoData: parseBoolean(process.env.SEED_DEMO_DATA),
   frontendDist: resolveFrontendDist(process.env.FRONTEND_DIST),
+  trustProxyHops: resolveTrustProxyHops(process.env),
 }
 config.seedPasswords = resolveSeedPasswords(process.env, config.seedDemoData)
 
@@ -118,3 +134,4 @@ module.exports.resolveJwtSecret = resolveJwtSecret
 module.exports.parseDurationToSeconds = parseDurationToSeconds
 module.exports.resolveJwtExpiresIn = resolveJwtExpiresIn
 module.exports.resolveFrontendDist = resolveFrontendDist
+module.exports.resolveTrustProxyHops = resolveTrustProxyHops

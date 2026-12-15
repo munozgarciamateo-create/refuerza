@@ -37,6 +37,7 @@ Basado en la arquitectura de MedApp.
 
 ## Dependencias
 - Las dependencias deben pasar `npm audit --audit-level=high`; no copiar versiones de MedApp con vulnerabilidades conocidas.
+- `express-rate-limit` (límite de intentos de login, R-07) está fijado a versión exacta (`8.7.6`, `--save-exact`); al subirlo, revisar `npm audit` y el changelog.
 
 ## Documentación de Referencia
 - Antes de implementar o modificar endpoints, leer `docs/dominio.md` y `docs/api.md`.

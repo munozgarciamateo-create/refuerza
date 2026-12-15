@@ -1,8 +1,8 @@
 # Plan de Pruebas — Refuerza
 
 Proyecto: **Refuerza, una app para que estudiantes de secundaria practiquen y reciban ayuda a su ritmo**
-Versión: **0.1** (borrador del Sprint 0)
-Fecha: **2026-12-11**
+Versión: **0.2** (Sprint 1)
+Fecha: **2026-12-15**
 
 Herramientas: Vue (pantallas), Node.js con Express (servidor), SQLite (base de datos),
 Vitest y Supertest (pruebas automáticas) y GitHub Actions (revisión automática).

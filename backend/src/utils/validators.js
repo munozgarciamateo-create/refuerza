@@ -88,6 +88,19 @@ function isValidUsername(value) {
   return typeof value === 'string' && USERNAME_PATTERN.test(value)
 }
 
+// HU-01: el login es un email (docente) o un username (estudiante). Ambos se comparan en
+// minúsculas (los usernames ya son [a-z0-9._]). Un valor que no es texto queda como ''.
+function normalizeLogin(value) {
+  return typeof value === 'string' ? value.trim().toLowerCase() : ''
+}
+
+function validateLoginInput(input = {}) {
+  const details = []
+  if (!isNonEmptyString(input.login)) details.push({ field: 'login', message: 'Es obligatorio' })
+  if (!isNonEmptyString(input.password)) details.push({ field: 'password', message: 'Es obligatoria' })
+  return details
+}
+
 function assertValid(details) {
   if (details.length > 0) throw new ValidationError('Datos inválidos', details)
 }
@@ -115,6 +128,8 @@ module.exports = {
   validateExercise,
   validateChosenOption,
   isValidUsername,
+  normalizeLogin,
+  validateLoginInput,
   assertValid,
   calculateAccuracyPercent,
   needsReinforcement,
