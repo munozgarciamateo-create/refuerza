@@ -82,6 +82,12 @@ const LEVEL_LABELS = Object.freeze({
   [MAX_LEVEL]: 'Avanzado',
 })
 const SESSION_STATUS = Object.freeze({ IN_PROGRESS: 'in_progress', COMPLETED: 'completed' })
+// Situación de un estudiante en un tema, para el panel del docente (HU-03).
+const PROGRESS_STATUS = Object.freeze({
+  OK: 'ok',
+  NEEDS_REINFORCEMENT: 'needs_reinforcement',
+  NO_PRACTICE: 'no_practice',
+})
 
 module.exports = {
   MIN_LEVEL,
@@ -129,4 +135,5 @@ module.exports = {
   EXERCISE_STATUS,
   LEVEL_LABELS,
   SESSION_STATUS,
+  PROGRESS_STATUS,
 }

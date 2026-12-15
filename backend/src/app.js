@@ -8,6 +8,7 @@ const healthRoutes = require('./routes/health.routes')
 const authRoutes = require('./routes/auth.routes')
 const topicRoutes = require('./routes/topic.routes')
 const practiceSessionRoutes = require('./routes/practiceSession.routes')
+const courseRoutes = require('./routes/course.routes')
 const { mountFrontend } = require('./routes/frontend.routes')
 
 const app = express()
@@ -25,7 +26,7 @@ app.use('/api/health', healthRoutes)
 app.use('/api/auth', authRoutes)
 app.use('/api/topics', topicRoutes)
 app.use('/api/practice-sessions', practiceSessionRoutes)
-// HU-03: aquí se monta /api/courses.
+app.use('/api/courses', courseRoutes)
 
 // Producción: el frontend construido se sirve desde el mismo dominio (siempre después de /api).
 mountFrontend(app, config.frontendDist)

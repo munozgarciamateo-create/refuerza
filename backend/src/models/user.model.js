@@ -26,4 +26,29 @@ function findPublicUserById(id) {
   return row ? toPublicUser(row) : null
 }
 
-module.exports = { findCredentialsByLogin, findPublicUserById }
+// R-10: lo único que el panel del docente lee de un estudiante. Ni username ni password_hash.
+function findStudentsByCourse(courseId) {
+  return db
+    .prepare(
+      `SELECT id, display_name FROM users
+       WHERE course_id = ? AND role = ?
+       ORDER BY display_name, id`,
+    )
+    .all(courseId, ROLES.STUDENT)
+    .map((row) => ({ id: row.id, displayName: row.display_name }))
+}
+
+// courseId es para comprobar la pertenencia (RN-09); el servicio no lo devuelve.
+function findStudentById(id) {
+  const row = db
+    .prepare('SELECT id, display_name, course_id FROM users WHERE id = ? AND role = ?')
+    .get(id, ROLES.STUDENT)
+  return row ? { id: row.id, displayName: row.display_name, courseId: row.course_id } : null
+}
+
+module.exports = {
+  findCredentialsByLogin,
+  findPublicUserById,
+  findStudentsByCourse,
+  findStudentById,
+}

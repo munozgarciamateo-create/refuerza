@@ -220,7 +220,7 @@ describe('SE-04: cabeceras de seguridad de helmet', () => {
 // ---------------------------------------------------------------------------
 // SE-01 a SE-03: piezas reales (authenticate, authorize, validadores y errorHandler)
 // montadas en una app de prueba, y además los endpoints reales de /api/auth (HU-01a).
-// Las sesiones de práctica reales (HU-02a) se prueban al final; los cursos llegan con HU-03.
+// Las sesiones de práctica reales (HU-02a) y los cursos del docente (HU-03a) se prueban al final.
 // ---------------------------------------------------------------------------
 
 const SECRET = process.env.JWT_SECRET
@@ -803,6 +803,137 @@ describe('SE-03 (real): inyección y XSS en la práctica → 400, nunca 500', ()
       ana.get(`/mine?topicId=${encoded}`),
       ana.post('', { topicId: carga }),
       ana.post(`/${sessionId}/answers`, { exerciseId: carga, chosenOption: carga }),
+    ])
+    for (const res of responses) {
+      expect(res.status).toBe(400)
+      expect(res.body.error).toBe('Datos inválidos')
+      expect(res.text).not.toContain(carga)
+    }
+  })
+})
+
+// ---------------------------------------------------------------------------
+// HU-03a: panel del docente (/api/courses) con tokens del login real.
+// Rosa dicta 3ro A (Ana y Luis); Jorge dicta 4to B (Sofía).
+// ---------------------------------------------------------------------------
+
+const OTHER_TEACHER_LOGIN = 'jorge.paz@refuerza.test'
+const OTHER_COURSE_STUDENT_LOGIN = 'sofia.c'
+
+const rosaToken = () => realToken(TEACHER_LOGIN, TEACHER_PASSWORD)
+const jorgeToken = () => realToken(OTHER_TEACHER_LOGIN, TEACHER_PASSWORD)
+
+function getCourses(token, path) {
+  return request(app).get(`/api/courses${path}`).set('Authorization', bearer(token))
+}
+
+function panelIds() {
+  return {
+    rosaCourse: practiceHelper.courseIdOf(TEACHER_LOGIN),
+    jorgeCourse: practiceHelper.courseIdOf(OTHER_TEACHER_LOGIN),
+    ana: practiceHelper.userIdByLogin(STUDENT_LOGIN),
+    sofia: practiceHelper.userIdByLogin(OTHER_COURSE_STUDENT_LOGIN),
+  }
+}
+
+const detailPath = (courseId, studentId) => `/${courseId}/students/${studentId}/practice-sessions`
+
+describe('SE-02 (real) / R-08: un docente solo ve sus cursos y sus estudiantes', () => {
+  function expectForbidden(res) {
+    expect(res.status).toBe(403)
+    expect(res.body).toEqual(FORBIDDEN)
+  }
+
+  it('R-08: /mine muestra solo los cursos del docente del token', async () => {
+    const { rosaCourse, jorgeCourse } = panelIds()
+    const rosa = await getCourses(await rosaToken(), '/mine')
+    const jorge = await getCourses(await jorgeToken(), '/mine')
+    expect(rosa.body.courses.map((course) => course.id)).toEqual([rosaCourse])
+    expect(jorge.body.courses.map((course) => course.id)).toEqual([jorgeCourse])
+  })
+
+  it('R-08: el progreso de un curso ajeno → 403', async () => {
+    expectForbidden(await getCourses(await jorgeToken(), `/${panelIds().rosaCourse}/progress`))
+  })
+
+  it('R-08: el detalle de un estudiante en un curso ajeno → 403', async () => {
+    const { rosaCourse, ana } = panelIds()
+    expectForbidden(await getCourses(await jorgeToken(), detailPath(rosaCourse, ana)))
+  })
+
+  it('R-08: un estudiante ajeno pedido desde el curso propio → 403', async () => {
+    const { rosaCourse, sofia } = panelIds()
+    expectForbidden(await getCourses(await rosaToken(), detailPath(rosaCourse, sofia)))
+  })
+
+  it('R-08: en un curso ajeno da 403 exista o no el estudiante (no se puede averiguar)', async () => {
+    const path = detailPath(panelIds().rosaCourse, practiceHelper.NONEXISTENT_ID)
+    expectForbidden(await getCourses(await jorgeToken(), path))
+  })
+
+  it('R-08: el progreso del curso propio no incluye estudiantes de otro curso', async () => {
+    const { rosaCourse, sofia } = panelIds()
+    const res = await getCourses(await rosaToken(), `/${rosaCourse}/progress`)
+    expect(res.status).toBe(200)
+    expect(res.body.students.map((student) => student.id)).not.toContain(sofia)
+  })
+
+  it.each([
+    ['/mine', () => '/mine'],
+    ['/:id/progress', ({ rosaCourse }) => `/${rosaCourse}/progress`],
+    ['su propio detalle', ({ rosaCourse, ana }) => detailPath(rosaCourse, ana)],
+  ])('R-08: un estudiante en %s → 403', async (_ruta, path) => {
+    expectForbidden(await getCourses(await realToken(), path(panelIds())))
+  })
+})
+
+describe('R-10: el panel muestra del estudiante solo id y displayName', () => {
+  const PRIVATE_KEYS = ['username', 'email', 'passwordHash', 'password_hash', 'password', 'role', 'createdAt']
+
+  function expectNoPrivateData(res) {
+    expect(res.status).toBe(200)
+    for (const key of PRIVATE_KEYS) {
+      expect(res.text).not.toContain(`"${key}"`)
+    }
+    expect(res.text).not.toContain(STUDENT_LOGIN)
+    expect(res.text).not.toContain('$2')
+  }
+
+  it('R-10: cursos y progreso', async () => {
+    const token = await rosaToken()
+    expectNoPrivateData(await getCourses(token, '/mine'))
+
+    const progress = await getCourses(token, `/${panelIds().rosaCourse}/progress`)
+    expectNoPrivateData(progress)
+    expect(progress.body.students.length).toBeGreaterThan(0)
+    for (const student of progress.body.students) {
+      expect(Object.keys(student).sort()).toEqual(['displayName', 'id', 'needsReinforcement', 'topics'])
+    }
+  })
+
+  it('R-10: detalle de prácticas, sin preguntas ni respuestas', async () => {
+    await pendingPractice()
+    const { rosaCourse, ana } = panelIds()
+    const res = await getCourses(await rosaToken(), detailPath(rosaCourse, ana))
+    expectNoPrivateData(res)
+    expect(res.body.student).toEqual({ id: ana, displayName: 'Ana Q.' })
+    expect(res.body.sessions).toHaveLength(1)
+    for (const key of ['correctOption', 'explanation', 'chosenOption', 'statement']) {
+      expect(res.text).not.toContain(`"${key}"`)
+    }
+  })
+})
+
+describe('SE-03 (real): inyección y XSS en el panel del docente → 400, nunca 500', () => {
+  it.each(ATTACK_PAYLOADS)('SE-03: "%s" en :id, :studentId y topicId', async (carga) => {
+    const token = await rosaToken()
+    const { rosaCourse, ana } = panelIds()
+    const encoded = encodeURIComponent(carga)
+    const responses = await Promise.all([
+      getCourses(token, `/${encoded}/progress`),
+      getCourses(token, `/${rosaCourse}/progress?topicId=${encoded}`),
+      getCourses(token, detailPath(encoded, ana)),
+      getCourses(token, detailPath(rosaCourse, encoded)),
     ])
     for (const res of responses) {
       expect(res.status).toBe(400)
