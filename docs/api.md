@@ -141,7 +141,7 @@ Solo temas con al menos `MIN_PUBLISHED_TO_PRACTICE` ejercicios publicados.
 | Método | Ruta | Acceso | Descripción |
 |---|---|---|---|
 | POST | `/practice-sessions` | student | Inicia sesión de práctica (RN-04) |
-| GET | `/practice-sessions/:id` | dueño (el acceso del teacher del curso llega con HU-03; hoy recibe 403) | Estado/resumen de la sesión |
+| GET | `/practice-sessions/:id` | dueño (un `teacher` recibe 403; usa `/courses/:id/students/:studentId/practice-sessions`) | Estado/resumen de la sesión |
 | GET | `/practice-sessions/:id/next` | dueño | Pregunta actual o siguiente (RN-05) |
 | POST | `/practice-sessions/:id/answers` | dueño | Responde la pregunta pendiente (RN-06, RN-08) |
 | GET | `/practice-sessions/mine` | student | Mis sesiones (`?topicId=` opcional) |
@@ -203,22 +203,63 @@ Además de los errores comunes:
 
 ## Panel del docente — Sprint 1
 
-### `GET /courses/mine` — teacher
+Solo `teacher`, y solo sobre **sus** cursos (RN-09). De cada estudiante se devuelve únicamente `id` y
+`displayName` (RN-10): nunca `username`, curso ni contraseña.
+
+| Método | Ruta | Descripción |
+|---|---|---|
+| GET | `/courses/mine` | Mis cursos |
+| GET | `/courses/:id/progress` | Estudiantes del curso con su resumen por tema (`?topicId=` opcional) |
+| GET | `/courses/:id/students/:studentId/practice-sessions` | Prácticas de un estudiante del curso |
+
+Errores, en este orden de revisión:
+
+| Error | Código | `error` |
+|---|---|---|
+| Rol `student` | 403 | `"No tienes permiso para esta acción"` |
+| `:id`, `:studentId` o `?topicId=` no es un entero positivo | 400 | `"Datos inválidos"` + `details` (`field`: `id` / `studentId` / `topicId`) |
+| Curso inexistente | 404 | `"Curso no encontrado"` |
+| Curso de otro docente (RN-09) | 403 | `"No tienes permiso para esta acción"` |
+| Tema inexistente | 404 | `"Tema no encontrado"` |
+| `:studentId` no existe o no es un estudiante | 404 | `"Estudiante no encontrado"` |
+| El estudiante no es de ese curso (RN-09) | 403 | `"No tienes permiso para esta acción"` |
+
+### `GET /courses/mine`
 `200` → `{ "courses": [ { "id": 1, "name": "3ro de Secundaria A", "studentCount": 2 } ] }`
 
-### `GET /courses/:id/progress?topicId=` — teacher dueño del curso
-Por cada estudiante del curso, su situación en el tema (última sesión completada):
+### `GET /courses/:id/progress`
+`200` →
 ```json
-{ "courseId": 1, "topicId": 1, "students": [
-  { "studentId": 3, "displayName": "Ana Q.", "status": "needs_reinforcement",
-    "lastAccuracyPercent": 40, "lastLevel": 1, "completedSessions": 2,
-    "lastPracticeAt": "2026-12-10T15:20:00.000Z" },
-  { "studentId": 4, "displayName": "Luis M.", "status": "no_practice",
-    "lastAccuracyPercent": null, "lastLevel": null, "completedSessions": 0, "lastPracticeAt": null }
+{ "courseId": 1, "students": [
+  { "id": 3, "displayName": "Ana Q.", "needsReinforcement": true, "topics": [
+    { "topicId": 1, "topicName": "Fracciones", "status": "needs_reinforcement",
+      "lastAccuracyPercent": 33, "lastLevel": 1, "completedSessions": 2,
+      "lastPracticeAt": "2026-12-10T15:20:00.000Z" },
+    { "topicId": 2, "topicName": "Ecuaciones lineales", "status": "no_practice",
+      "lastAccuracyPercent": null, "lastLevel": null, "completedSessions": 0, "lastPracticeAt": null }
+  ] }
 ] }
 ```
-`status`: `ok` | `needs_reinforcement` | `no_practice`. Orden: primero `needs_reinforcement`.
-Errores: `400` `topicId` faltante · `403` curso ajeno o rol `student` · `404`.
+- `status`: `ok` | `needs_reinforcement` | `no_practice`. El estado, el porcentaje y el nivel son los de la
+  **última práctica completada** del tema, no un promedio.
+- `needsReinforcement` del estudiante es `true` si al menos uno de los temas devueltos está en `needs_reinforcement`
+  (con `?topicId=` se mira solo ese tema).
+- `completedSessions` no cuenta las prácticas en curso ni las que se cerraron sin ninguna respuesta.
+- Temas: los de `GET /topics` y, además, los que el estudiante ya practicó aunque hoy no se puedan practicar.
+  Con `?topicId=`, solo ese.
+- Orden: primero los estudiantes con `needsReinforcement`, luego por nombre.
+
+### `GET /courses/:id/students/:studentId/practice-sessions`
+`200` → prácticas de la más reciente a la más antigua, también las que están en curso. Sin preguntas ni respuestas.
+```json
+{ "student": { "id": 3, "displayName": "Ana Q." }, "sessions": [
+  { "id": 9, "topicId": 1, "topicName": "Fracciones", "status": "completed",
+    "answeredCount": 6, "correctCount": 2, "total": 6, "accuracyPercent": 33,
+    "finalLevel": 1, "needsReinforcement": true,
+    "startedAt": "2026-12-10T15:00:00.000Z", "completedAt": "2026-12-10T15:20:00.000Z" }
+] }
+```
+`accuracyPercent` es `null` si todavía no respondió nada; `finalLevel` y `needsReinforcement` son `null` si está en curso.
 
 ## Ejercicios (teacher) — Sprint 2
 

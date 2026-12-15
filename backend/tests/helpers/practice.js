@@ -10,11 +10,16 @@ const {
   EXERCISE_STATUS,
   SESSION_STATUS,
 } = require('../../src/utils/constants')
+const { needsReinforcement } = require('../../src/utils/validators')
 
 const NONEXISTENT_ID = 999999
 const SEED_TOPIC_NAME = 'Fracciones'
 
+// Cuentas creadas a mano en la base: nunca inician sesión, así que no necesitan un hash real.
+const UNUSABLE_HASH = 'sin-clave'
+
 let topicCounter = 0
+let studentCounter = 0
 
 function userIdByLogin(login) {
   return db.prepare('SELECT id FROM users WHERE username = ? OR email = ?').get(login, login).id
@@ -78,6 +83,65 @@ function insertCompletedSession(studentId, topicId, finalLevel) {
   ).run(studentId, topicId, SESSION_STATUS.COMPLETED, finalLevel, finalLevel)
 }
 
+// Práctica con su resultado ya guardado (HU-03). `minute` fija el orden entre prácticas.
+function insertPractice({
+  studentId,
+  topicId,
+  correct,
+  answered,
+  level = MIN_LEVEL,
+  minute = 0,
+  status = SESSION_STATUS.COMPLETED,
+}) {
+  const estaCompletada = status === SESSION_STATUS.COMPLETED
+  const necesitaRefuerzo = estaCompletada ? needsReinforcement(correct, answered) : null
+  const date = `2026-12-10 15:${String(minute).padStart(2, '0')}:00`
+  const result = db
+    .prepare(
+      `INSERT INTO practice_sessions
+         (student_id, topic_id, status, current_level, final_level, answered_count, correct_count,
+          needs_reinforcement, started_at, completed_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    )
+    .run(
+      studentId,
+      topicId,
+      status,
+      level,
+      estaCompletada ? level : null,
+      answered,
+      correct,
+      necesitaRefuerzo === null ? null : Number(necesitaRefuerzo),
+      date,
+      estaCompletada ? date : null,
+    )
+  return Number(result.lastInsertRowid)
+}
+
+function courseIdOf(teacherLogin) {
+  return db
+    .prepare('SELECT id FROM courses WHERE teacher_id = ? ORDER BY id LIMIT 1')
+    .get(userIdByLogin(teacherLogin)).id
+}
+
+function createCourse(teacherLogin, name) {
+  const result = db
+    .prepare('INSERT INTO courses (name, teacher_id) VALUES (?, ?)')
+    .run(name, userIdByLogin(teacherLogin))
+  return Number(result.lastInsertRowid)
+}
+
+function createStudent(courseId, displayName) {
+  studentCounter += 1
+  const result = db
+    .prepare(
+      `INSERT INTO users (role, display_name, username, password_hash, course_id)
+       VALUES (?, ?, ?, ?, ?)`,
+    )
+    .run(ROLES.STUDENT, displayName, `ficticio.${studentCounter}`, UNUSABLE_HASH, courseId)
+  return Number(result.lastInsertRowid)
+}
+
 function archiveExercises(topicId) {
   db.prepare('UPDATE exercises SET status = ? WHERE topic_id = ?').run(
     EXERCISE_STATUS.ARCHIVED,
@@ -134,6 +198,10 @@ module.exports = {
   createTopic,
   levelsOf,
   insertCompletedSession,
+  insertPractice,
+  courseIdOf,
+  createCourse,
+  createStudent,
   archiveExercises,
   answerKey,
   otherExerciseId,

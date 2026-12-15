@@ -196,6 +196,7 @@ Como **estudiante**, quiero practicar un tema y saber al instante si acerté y p
 Como **docente**, quiero ver por estudiante y por tema el porcentaje de aciertos y una alerta de "necesita refuerzo", para dedicar mi tiempo a quienes más lo necesitan.
 - Veo solo los estudiantes de mis cursos (un estudiante de otro curso → 403).
 - Un estudiante con última sesión del tema por debajo del 60 % aparece marcado "necesita refuerzo".
+- El estudiante lleva una marca general "necesita refuerzo" si al menos uno de sus temas está marcado.
 - Un estudiante sin sesiones aparece como "sin práctica".
 
 ### HU-04 Dificultad adaptativa — *Must* — Sprint 2 (Parte 2 del taller, con `/tdd`)

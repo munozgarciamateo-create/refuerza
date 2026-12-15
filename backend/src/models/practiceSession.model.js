@@ -68,6 +68,47 @@ function findLastFinalLevel(studentId, topicId) {
   return row ? row.final_level : null
 }
 
+function toLatestResult(row) {
+  return {
+    studentId: row.student_id,
+    topicId: row.topic_id,
+    topicName: row.topic_name,
+    correctCount: row.correct_count,
+    answeredCount: row.answered_count,
+    finalLevel: row.final_level,
+    needsReinforcement: Boolean(row.needs_reinforcement),
+    completedAt: row.completed_at,
+    completedSessions: row.completed_sessions,
+  }
+}
+
+// HU-03: última práctica completada de cada estudiante del curso en cada tema, y cuántas completó.
+// Las que se cerraron sin respuestas no cuentan: no dicen nada del desempeño.
+function findLatestResultsByCourse(courseId) {
+  return db
+    .prepare(
+      `WITH ranked AS (
+         SELECT s.*,
+                ROW_NUMBER() OVER (
+                  PARTITION BY s.student_id, s.topic_id ORDER BY s.completed_at DESC, s.id DESC
+                ) AS position,
+                COUNT(*) OVER (PARTITION BY s.student_id, s.topic_id) AS completed_sessions
+         FROM practice_sessions s
+         JOIN users u ON u.id = s.student_id
+         WHERE u.course_id = ? AND s.status = ? AND s.answered_count > 0
+       )
+       SELECT r.student_id, r.topic_id, t.name AS topic_name, r.correct_count, r.answered_count,
+              r.final_level, r.needs_reinforcement, r.completed_sessions,
+              strftime('%Y-%m-%dT%H:%M:%fZ', r.completed_at) AS completed_at
+       FROM ranked r
+       JOIN topics t ON t.id = r.topic_id
+       WHERE r.position = 1
+       ORDER BY t.subject, t.name`,
+    )
+    .all(courseId, SESSION_STATUS.COMPLETED)
+    .map(toLatestResult)
+}
+
 function insertSession({ studentId, topicId, level, total }) {
   const result = db
     .prepare(
@@ -122,6 +163,7 @@ module.exports = {
   findSessionsByStudent,
   findInProgressSessionId,
   findLastFinalLevel,
+  findLatestResultsByCourse,
   insertSession,
   findPendingExerciseId,
   setPendingExercise,

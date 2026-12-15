@@ -9,6 +9,7 @@ const {
   needsReinforcement,
   clampLevel,
   parseId,
+  parseValidId,
   validateId,
   validateAnswerInput,
 } = require('../src/utils/validators')
@@ -257,4 +258,24 @@ describe('validateAnswerInput (RN-06)', () => {
     expect(fieldsOf({ exerciseId: 1, chosenOption: 4 })).toEqual(['chosenOption'])
     expect(fieldsOf(undefined)).toEqual(['exerciseId', 'chosenOption'])
   })
+})
+
+describe('parseValidId (ids de la URL)', () => {
+  it('devuelve el id como número', () => {
+    expect(parseValidId('id', '7')).toBe(7)
+  })
+
+  it.each(['abc', '0', '-1', '1.5', '', undefined, ['1']])(
+    '%j → ValidationError con el nombre del campo',
+    (value) => {
+      let error
+      try {
+        parseValidId('studentId', value)
+      } catch (err) {
+        error = err
+      }
+      expect(error).toBeInstanceOf(ValidationError)
+      expect(error.details.map((detail) => detail.field)).toEqual(['studentId'])
+    },
+  )
 })

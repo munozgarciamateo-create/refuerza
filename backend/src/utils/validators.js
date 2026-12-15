@@ -123,6 +123,13 @@ function assertValid(details) {
   if (details.length > 0) throw new ValidationError('Datos inválidos', details)
 }
 
+// Id de la URL ya convertido a número; si no es válido, 400 con el nombre del campo.
+function parseValidId(field, value) {
+  const id = parseId(value)
+  assertValid(validateId(field, id))
+  return id
+}
+
 // Solo para mostrar. Sin respuestas no hay porcentaje: null (nunca NaN ni división por cero).
 function calculateAccuracyPercent(correctCount, answeredCount) {
   if (answeredCount === 0) return null
@@ -142,6 +149,7 @@ function clampLevel(level) {
 
 module.exports = {
   parseId,
+  parseValidId,
   validateId,
   isValidOptionIndex,
   isValidLevel,

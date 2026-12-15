@@ -14,7 +14,7 @@ const {
 } = require('../utils/constants')
 const { NotFoundError, ForbiddenError, ConflictError } = require('../utils/errors')
 const {
-  parseId,
+  parseValidId,
   validateId,
   validateAnswerInput,
   assertValid,
@@ -23,12 +23,6 @@ const {
 
 const SESSION_FINISHED_MESSAGE = 'Esta práctica ya terminó'
 const NOT_CURRENT_QUESTION_MESSAGE = 'Esa no es tu pregunta actual o ya la respondiste'
-
-function parseValidId(field, value) {
-  const id = parseId(value)
-  assertValid(validateId(field, id))
-  return id
-}
 
 // R-08 / RN-09: única puerta a una sesión por id. El dueño se comprueba en la base.
 function findOwnedSession(studentId, rawSessionId) {
