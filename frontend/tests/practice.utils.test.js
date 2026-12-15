@@ -1,5 +1,10 @@
 import { describe, it, expect } from 'vitest'
-import { accuracyPercent, groupBySubject, optionLabel } from '../src/utils/practice.js'
+import {
+  accuracyPercent,
+  groupBySubject,
+  levelChangeMessage,
+  optionLabel,
+} from '../src/utils/practice.js'
 
 describe('utils/practice', () => {
   it('agrupa por materia en el orden Matemáticas, Lectura, Ciencias', () => {
@@ -34,5 +39,13 @@ describe('utils/practice', () => {
 
   it('sin respuestas no hay porcentaje', () => {
     expect(accuracyPercent(0, 0)).toBeNull()
+  })
+
+  it.each([
+    [1, 2, '¡Subiste al nivel Intermedio!'],
+    [3, 2, 'Ahora practicarás en el nivel Intermedio para afianzar.'],
+    [2, 2, ''],
+  ])('aviso de cambio de nivel de %i a %i: "%s" (RN-07)', (previous, current, message) => {
+    expect(levelChangeMessage(previous, current)).toBe(message)
   })
 })

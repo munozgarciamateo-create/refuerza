@@ -5,6 +5,8 @@ import { optionLabel } from '../utils/practice.js'
 
 const props = defineProps({
   question: { type: Object, required: true },
+  // Nivel del estudiante: puede ser distinto de question.level si ese nivel se agotó (RN-05).
+  level: { type: Number, required: true },
   estaEnviando: { type: Boolean, default: false },
   errorMessage: { type: String, default: '' },
 })
@@ -15,8 +17,8 @@ const heading = ref(null)
 
 const haElegido = computed(() => chosenOption.value !== null)
 const progressText = computed(() => {
-  const { number, total, level } = props.question
-  return `Pregunta ${number} de ${total} · Nivel ${LEVEL_LABELS[level]}`
+  const { number, total } = props.question
+  return `Pregunta ${number} de ${total} · Nivel ${LEVEL_LABELS[props.level]}`
 })
 
 onMounted(() => heading.value.focus())
