@@ -20,6 +20,7 @@ const {
   EXERCISE_TEXT_MIN_LENGTH,
   EXERCISE_TEXT_MAX_LENGTH,
   EXPLANATION_MAX_LENGTH,
+  OPTION_MAX_LENGTH,
   LEVEL_LABELS,
 } = require('../src/utils/constants')
 
@@ -104,6 +105,13 @@ describe('validateExercise (RN-02)', () => {
     ['options no es arreglo', '1/2,3/4,1/8,2/4'],
   ])('%s → error en options', (_case, options) => {
     expect(fieldsWithErrors(buildExercise({ options }))).toEqual(['options'])
+  })
+
+  it('cada opción puede medir hasta OPTION_MAX_LENGTH, sin contar los espacios de los extremos', () => {
+    const optionsWith = (last) => ({ options: ['a', 'b', 'c', last] })
+    const longest = 'x'.repeat(OPTION_MAX_LENGTH)
+    expect(fieldsWithErrors(buildExercise(optionsWith(` ${longest} `)))).toEqual([])
+    expect(fieldsWithErrors(buildExercise(optionsWith(`${longest}x`)))).toEqual(['options'])
   })
 
   it('distingue mayúsculas en las opciones (x ≠ X)', () => {

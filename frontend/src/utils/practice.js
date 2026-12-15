@@ -13,8 +13,12 @@ export function groupBySubject(topics) {
     .filter((group) => group.topics.length > 0)
 }
 
+export function optionLetter(index) {
+  return OPTION_LETTERS[index]
+}
+
 export function optionLabel(index, text) {
-  return `${OPTION_LETTERS[index]}) ${text}`
+  return `${optionLetter(index)}) ${text}`
 }
 
 // null = todavía no respondió nada, así que no hay porcentaje.

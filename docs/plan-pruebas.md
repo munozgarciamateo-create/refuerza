@@ -40,14 +40,15 @@ Lo que queremos lograr:
 - **La dificultad que se adapta:** que el nivel suba o baje según cómo responde el estudiante.
 - **El panel del profesor:** ver a sus estudiantes y saber quién necesita refuerzo.
 - **Las cuentas de los estudiantes:** que el profesor las cree en su curso y pueda reiniciar una contraseña olvidada.
-- **Las pantallas:** inicio de sesión, temas, práctica, resumen y panel del profesor.
+- **Los ejercicios del profesor:** crearlos, revisarlos, publicarlos y archivarlos.
+- **Las pantallas:** inicio de sesión, temas, práctica, resumen, panel y ejercicios del profesor.
 - **La seguridad:** que no se pueda entrar con una sesión falsa ni ver datos de otros.
 - **Que sea fácil de usar:** que funcione en un celular, con el teclado y con internet lento.
 - **La revisión automática:** que GitHub corra todas las pruebas cada vez que subimos código.
 
 ### Lo que no vamos a probar por ahora
 
-- **Crear ejercicios y otras funciones:** están planeadas para más adelante.
+- **Crear temas y ver el progreso del estudiante (HU-07):** todavía no existen en la app.
 - **Muchísimos usuarios al mismo tiempo:** es un proyecto académico, no lo necesitamos.
 - **Datos reales de estudiantes:** nunca. Todas las pruebas usan datos inventados para cuidar a los menores.
 
@@ -80,6 +81,10 @@ y que la respuesta sea la correcta.
 - **Ya está hecho (HU-06 y HU-09, `students.test.js` y `security.test.js`):** el estudiante entra con la cuenta que creó su
   profesor; después de un reinicio la contraseña anterior ya no sirve y la temporal sí; nadie crea cuentas ni reinicia
   contraseñas en un curso ajeno; hay un límite de reinicios; y nunca se devuelve la contraseña cifrada.
+
+- **Ya está hecho (HU-05, `exercises.test.js` y `security.test.js`):** un ejercicio nuevo queda sin publicar; solo los
+  publicados salen en la práctica; publicado ya no se edita; cada profesor usa solo los suyos; y los textos en su largo
+  máximo caben en el límite de 5 KB.
 
 ### 4.3 Pruebas de las pantallas
 
@@ -137,6 +142,15 @@ Se prueban con Vitest y `@vue/test-utils` en `frontend/tests/`, sin llamadas rea
     envía dos veces; si falla, no se pierde lo escrito; un texto con HTML se muestra como texto (R-11); no queda
     nada guardado en el navegador.
   - `StudentPracticesView.test.js`: si las observaciones no cargan, las prácticas se siguen viendo.
+
+- **Ya está hecho (HU-05, ejercicios del profesor):**
+  - `ExercisesView.test.js`: se ve el ejercicio completo, con la opción correcta dicha con palabras; cada estado ofrece solo
+    sus acciones; publicar y archivar piden confirmación y se envían una sola vez; filtros por tema y estado.
+  - `ExerciseFormView.test.js`: crear y editar; marca el campo que hay que corregir; si falla, no se pierde lo escrito; un
+    ejercicio publicado o ajeno no se puede editar.
+  - En las dos pantallas, un texto con HTML se muestra como texto (R-11).
+  - `exercise.utils.test.js`, `router.test.js` y `TeacherHomeView.test.js`: los largos justo en el límite, solo el profesor
+    entra, y el botón "Mis ejercicios".
 
 ### 4.4 Primero la prueba, después el código (TDD)
 
@@ -332,5 +346,22 @@ y **Falta** quiere decir que la vamos a hacer más adelante.
 | 89 | Que no se puedan hacer reinicios sin límite | Después de 10 en 15 minutos hay que esperar; otro profesor no se ve afectado | Sí |
 | 90 | Que nunca se muestre la contraseña cifrada | No aparece al crear la cuenta ni al reiniciar | Sí |
 
-**En resumen:** son **90 pruebas**. **87 ya están hechas** y funcionan; las otras **3** (42, 44 y 50)
+### 6.13 Ejercicios del profesor (HU-05)
+
+| # | Qué revisamos | Qué debería pasar | ¿Ya está? |
+|---|---------------|-------------------|-----------|
+| 91 | Que el profesor cree un ejercicio | Queda sin publicar y ningún estudiante lo ve | Sí |
+| 92 | Que no se acepten ejercicios mal hechos | Dice qué campo corregir y no guarda nada; también con uno más que el largo máximo | Sí |
+| 93 | Que se pueda elegir un tema que aún no tiene ejercicios | Aparece en el formulario, aunque el estudiante todavía no lo vea | Sí |
+| 94 | Que solo los publicados entren en la práctica | Un borrador nunca sale; al publicar el quinto, el tema se ofrece; al archivar uno, deja de ofrecerse | Sí |
+| 95 | Que un ejercicio publicado no se pueda editar | Avisa que solo se edita sin publicar, y no cambia nada | Sí |
+| 96 | Que no se salten los estados | No se publica dos veces, ni se archiva un borrador, ni se recupera un archivado | Sí |
+| 97 | Que publicar y archivar pidan confirmación | Sin confirmar no pasa nada, y un doble clic se envía una sola vez | Sí |
+| 98 | Que una pregunta ya entregada se pueda responder aunque se archive | La respuesta se acepta | Sí |
+| 99 | Que nadie use los ejercicios de otro profesor | La app no deja verlos ni cambiarlos, y no salen en su lista | Sí |
+| 100 | Que el estudiante no entre a los ejercicios ni vea la respuesta | La app no deja pasar, y la pregunta le llega sin la respuesta ni la explicación | Sí |
+| 101 | Que un ejercicio con código se vea como texto | El enunciado, las opciones y la explicación no ejecutan nada | Sí |
+| 102 | Que un error al guardar no borre lo escrito | Los textos siguen en el formulario y sale un mensaje simple | Sí |
+
+**En resumen:** son **102 pruebas**. **99 ya están hechas** y funcionan; las otras **3** (42, 44 y 50)
 las haremos al completar las pruebas de seguridad y probar la app completa.

@@ -42,6 +42,15 @@ describe('TeacherHomeView', () => {
     expect(router.currentRoute.value.fullPath).toBe('/docente/cursos/1')
   })
 
+  it('"Mis ejercicios" abre la lista de ejercicios (HU-05)', async () => {
+    const { wrapper, router } = await mountHome()
+
+    await buttonWithText(wrapper, 'Mis ejercicios').trigger('click')
+    await flushPromises()
+
+    expect(router.currentRoute.value.fullPath).toBe('/docente/ejercicios')
+  })
+
   it('sin cursos lo dice con palabras', async () => {
     api.get.mockResolvedValue({ data: { courses: [] } })
     const { wrapper } = await mountHome()

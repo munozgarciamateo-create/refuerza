@@ -9,6 +9,7 @@ const authRoutes = require('./routes/auth.routes')
 const topicRoutes = require('./routes/topic.routes')
 const practiceSessionRoutes = require('./routes/practiceSession.routes')
 const courseRoutes = require('./routes/course.routes')
+const exerciseRoutes = require('./routes/exercise.routes')
 const { mountFrontend } = require('./routes/frontend.routes')
 
 const app = express()
@@ -27,6 +28,7 @@ app.use('/api/auth', authRoutes)
 app.use('/api/topics', topicRoutes)
 app.use('/api/practice-sessions', practiceSessionRoutes)
 app.use('/api/courses', courseRoutes)
+app.use('/api/exercises', exerciseRoutes)
 
 // Producción: el frontend construido se sirve desde el mismo dominio (siempre después de /api).
 mountFrontend(app, config.frontendDist)

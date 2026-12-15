@@ -70,6 +70,9 @@ export async function mountAt(path, name, component) {
     curso: '/docente/cursos/:courseId',
     'nuevo-estudiante': '/docente/cursos/:courseId/estudiantes/nuevo',
     estudiante: '/docente/cursos/:courseId/estudiantes/:studentId',
+    ejercicios: '/docente/ejercicios',
+    'nuevo-ejercicio': '/docente/ejercicios/nuevo',
+    'editar-ejercicio': '/docente/ejercicios/:exerciseId/editar',
     login: '/login',
   }
   const routes = Object.entries(paths).map(([routeName, routePath]) => ({

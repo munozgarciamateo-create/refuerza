@@ -15,6 +15,10 @@ function openCourse(courseId) {
   router.push({ name: 'curso', params: { courseId } })
 }
 
+function openExercises() {
+  router.push({ name: 'ejercicios' })
+}
+
 onMounted(load)
 </script>
 
@@ -40,5 +44,12 @@ onMounted(load)
         <span aria-hidden="true">›</span>
       </button>
     </LoadState>
+    <button
+      type="button"
+      class="boton boton-primario"
+      @click="openExercises"
+    >
+      Mis ejercicios
+    </button>
   </GreetingScreen>
 </template>

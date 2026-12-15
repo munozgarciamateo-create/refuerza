@@ -292,15 +292,56 @@ Solo salen las que escribió el docente del token. Un estudiante no puede leerla
 
 ## Ejercicios (teacher) — Sprint 2
 
+Solo `teacher`, y solo sobre los ejercicios que **él creó** (RN-09). Todas las respuestas con un ejercicio traen el
+objeto `Exercise`, con `correctOption` y `explanation`: un estudiante nunca entra a estas rutas (403).
+
 | Método | Ruta | Descripción |
 |---|---|---|
-| GET | `/exercises?topicId=&status=` | Lista (con `correctOption` y `explanation`) |
+| GET | `/exercises?topicId=&status=` | Mis ejercicios, del más reciente al más antiguo (filtros opcionales) |
+| GET | `/exercises/topics` | Todos los temas, también los que aún no se pueden practicar |
+| GET | `/exercises/:id` | Un ejercicio mío |
 | POST | `/exercises` | Crea en `draft` (RN-02) |
 | PATCH | `/exercises/:id` | Edita (solo `draft`, RN-03) |
-| PATCH | `/exercises/:id/publish` | `draft → published` |
-| PATCH | `/exercises/:id/archive` | `published → archived` |
+| PATCH | `/exercises/:id/publish` | `draft → published`; vuelve a validar RN-02. Sin cuerpo |
+| PATCH | `/exercises/:id/archive` | `published → archived`. Sin cuerpo |
 
-Errores: `400` validación RN-02 · `403` rol `student` · `404` · `409` transición inválida.
+Errores, en este orden de revisión:
+
+| Error | Código | `error` |
+|---|---|---|
+| Rol `student` | 403 | `"No tienes permiso para esta acción"` |
+| `:id` o `?topicId=` no es un entero positivo, o `?status=` no es `draft`, `published` o `archived` | 400 | `"Datos inválidos"` + `details` (`field`: `id` / `topicId` / `status`) |
+| Ejercicio inexistente | 404 | `"Ejercicio no encontrado"` |
+| Ejercicio de otro docente (RN-09) | 403 | `"No tienes permiso para esta acción"` |
+| Editar un ejercicio que no está en `draft` | 409 | `"Solo se puede editar un ejercicio sin publicar"` |
+| Publicar un ejercicio que no está en `draft` | 409 | `"Este ejercicio ya fue publicado"` |
+| Archivar un ejercicio que no está en `published` | 409 | `"Solo se puede archivar un ejercicio publicado"` |
+| Datos del ejercicio inválidos (RN-02) | 400 | `"Datos inválidos"` + `details` (`field`: `topicId` / `level` / `statement` / `options` / `correctOption` / `explanation`) |
+| Tema inexistente (en el cuerpo o en `?topicId=`) | 404 | `"Tema no encontrado"` |
+
+### `GET /exercises`
+`200` → `{ "exercises": [ ...Exercise ] }`; lista vacía si no hay.
+
+### `GET /exercises/topics`
+`200` → `{ "topics": [ { "id": 4, "subject": "science", "name": "Células", "publishedCount": 0 } ] }`.
+`publishedCount` cuenta los publicados de todos los docentes.
+
+### `POST /exercises`
+```json
+{ "topicId": 1, "level": 2, "statement": "¿Cuánto es 1/2 + 1/4?",
+  "options": ["2/6", "3/4", "1/8", "2/4"], "correctOption": 1,
+  "explanation": "Se convierte 1/2 en 2/4 y se suma: 2/4 + 1/4 = 3/4." }
+```
+`201` → `{ "exercise": { ...Exercise, "status": "draft" } }`. El estado y el autor los pone el servidor: cualquier otro
+campo del cuerpo (`id`, `status`, `createdBy`…) se ignora.
+
+- `statement`: 10–500 caracteres. `explanation`: 10–120 (`EXPLANATION_MAX_LENGTH`).
+- `options`: exactamente 4, distintas, de 1 a 100 caracteres cada una (`OPTION_MAX_LENGTH`).
+- Los largos se miden sin los espacios de los extremos, que no se guardan. El texto se guarda tal cual, también si trae HTML.
+
+### `PATCH /exercises/:id`
+Acepta los mismos campos que `POST`, todos opcionales: los que no llegan quedan como estaban.
+`200` → `{ "exercise": { ...Exercise } }`, igual que `/publish`, `/archive` y `GET /exercises/:id`.
 
 ## Estudiantes (teacher) — Sprint 2
 
