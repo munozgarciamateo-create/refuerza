@@ -10,7 +10,7 @@ Reglas: no inventar entradas; nunca pegar datos reales de estudiantes, notas o f
 claves o contraseñas, en un prompt.
 
 > Las iteraciones 2 a 10 se redactaron con ayuda de IA a partir del historial real de Claude Code
-> (prompts copiados tal cual) y las revisó y corrigió el equipo.
+> (algunos prompts resumidos) y las revisó y corrigió el equipo.
 
 > Herramienta principal: Claude Code (equivalente a OpenCode en la guía del taller; ver
 > `GUIA-CLAUDE-CODE.md`). `AGENTS.md` = reglas del proyecto; `CLAUDE.md` lo importa con `@AGENTS.md`.

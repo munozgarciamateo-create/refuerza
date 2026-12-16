@@ -60,31 +60,28 @@ El mapa de los documentos, y cómo correr la app y las pruebas, están en el [`R
 | CI con lint, pruebas, `npm audit`, build y Semgrep | ✅ |
 | Despliegue automático en Render, solo si el CI de `main` pasa | ✅ |
 | Docker Compose e imagen en GHCR | ✅ |
-| Ensayo de rollback | Etiquetas `v1.0.0` y `v1.1.0` creadas. El ensayo está pendiente de comprobar: no hay registro |
-| Pruebas | ✅ 661 del servidor y 196 de las pantallas pasan (detalle en [`qa-plan.md`](qa-plan.md) §13) |
+| Ensayo de rollback | Etiquetas `v1.0.0` y `v1.1.0` creadas. No hay registro de un ensayo |
+| Pruebas | ✅ 661 del servidor y 202 de las pantallas pasan (detalle en [`qa-plan.md`](qa-plan.md) §13) |
 | Riesgos de seguridad | ✅ De 14 riesgos, 13 están en Hecho y 1 aceptado, R-04 ([`security-plan.md`](security-plan.md)) |
 
 ## 5. Lo que falta
 
-1. **Bitácora:** [`prompts-log.md`](prompts-log.md) tiene escritas las iteraciones 1 y 3. La 2 está a medias y de la 4 a la
-   10 están vacías. La meta es 10, repartidas entre desarrollo, pruebas y pipeline.
-2. **Pruebas:** los casos 42 y 50 del plan de pruebas, y las pruebas a mano (celular, teclado e internet lento).
-3. **Confirmar con el docente** el umbral de 60 % y el aviso "Esta práctica no afecta tu nota".
-4. **Decidir en equipo** quién hace las pruebas a mano y quién mantiene el registro de defectos.
-5. **Demo:** hacer las prácticas de ejemplo después del último deploy ([`operaciones.md`](operaciones.md)).
-6. **HU-07**, si queda tiempo.
+1. **Pruebas:** los casos 42 y 50 del plan de pruebas, y registrar las pruebas a mano (celular, teclado e internet lento).
+2. **Rollback:** está documentado en [`operaciones.md`](operaciones.md); no hay registro de un ensayo.
+3. **Demo:** hacer las prácticas de ejemplo después del último deploy ([`operaciones.md`](operaciones.md)).
+4. **HU-07**, si queda tiempo.
 
 ## 6. Entregables del Proyecto Integrador
 
 | Entregable | Dónde está | Estado |
 |---|---|---|
-| 1. Requisitos y Design Thinking | [`dominio.md`](dominio.md) | ✅ Requisitos. El Informe de Design Thinking no está en el repositorio: pendiente de comprobar |
+| 1. Requisitos y Design Thinking | [`dominio.md`](dominio.md) e Informe de Design Thinking (PDF, se entrega aparte) | ✅ |
 | 2. Arquitectura y seguridad | [`arquitectura.md`](arquitectura.md) y [`security-plan.md`](security-plan.md) | ✅ |
-| 3. Tablero ágil | GitHub Projects, capturas y retrospectivas | Pendiente de comprobar: no hay nada en el repositorio |
-| 4. Repositorio | Código, [`README.md`](../README.md) y declaración de uso de IA | ✅ README. Pendiente: se piden commits de **todos** y hoy salen de una sola cuenta |
-| 5. Bitácora (10 entradas) | [`prompts-log.md`](prompts-log.md) | ⏳ Incompleta |
-| 6. Despliegue | https://refuerza.onrender.com | ✅ Pendiente de comprobar: captura del pipeline en verde |
-| Calidad | ESLint, Semgrep y `npm audit` en el CI | ✅ Pendiente de comprobar: revisión con IA de un pull request |
+| 3. Tablero ágil | [GitHub Projects](https://github.com/users/munozgarciamateo-create/projects/1) | ✅ |
+| 4. Repositorio | Código, [`README.md`](../README.md) y declaración de uso de IA | ✅ |
+| 5. Bitácora (10 entradas) | [`prompts-log.md`](prompts-log.md) | ✅ |
+| 6. Despliegue | https://refuerza.onrender.com, con la captura del pipeline en el PDF de entrega | ✅ |
+| Calidad | ESLint, Semgrep y `npm audit` en el CI; [revisión con IA del PR #41](revision-ia.md) | ✅ |
 
 ## 7. Historia del proyecto
 
