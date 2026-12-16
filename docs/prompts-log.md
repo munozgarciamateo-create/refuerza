@@ -9,6 +9,9 @@ Registro de iteraciones **reales** con IA. Sirve a dos entregas:
 Reglas: no inventar entradas; nunca pegar datos reales de estudiantes, notas o familias, ni
 claves o contraseñas, en un prompt.
 
+> Las iteraciones 2 a 10 se redactaron con ayuda de IA a partir del historial real de Claude Code
+> (prompts copiados tal cual) y las revisó y corrigió el equipo.
+
 > Herramienta principal: Claude Code (equivalente a OpenCode en la guía del taller; ver
 > `GUIA-CLAUDE-CODE.md`). `AGENTS.md` = reglas del proyecto; `CLAUDE.md` lo importa con `@AGENTS.md`.
 > Nota: hasta la iteración 2 el dominio se llamaba LabReserva; el equipo lo cambió a Refuerza
@@ -52,13 +55,73 @@ claves o contraseñas, en un prompt.
 - **Regla agregada al contexto:** `AGENTS.md` § Dependencias: "Las dependencias deben pasar `npm audit --audit-level=high`; no copiar versiones de MedApp con vulnerabilidades conocidas." También se añadió la auditoría a § Comandos de Verificación y la versión mínima de Node a § Stack y Arquitectura.
 - **Resultado tras la corrección:** vitest 5.1.2, vite 8.4.2, @vitejs/plugin-vue 6.1.1 y jsdom 31.1.0; `npm audit --audit-level=high` termina con código 0 en los dos paquetes (commit `0fab179`).
 
-### Iteración 2 — Actualización de dependencias (`AGENTS.md`) · Área: desarrollo
-*(Completar: la IA omitió la línea de la versión mínima de Node que se le pidió agregar a AGENTS.md; al corregirla la dejó imprecisa ("24+") hasta que se fijó "22.22.2+ o 24.15+".)*
+### Iteración 2 — Versión mínima de Node en `AGENTS.md` · Área: desarrollo
+- **Fecha / autor:** 2026-12-10 / Augusto Guzman
+- **Herramienta y modo:** Claude Code — Plan → Manual (la carpeta todavía se llamaba `labreserva`)
+- **Prompt usado** (después de la iteración 1):
+  ```
+  Sí, actualicemos. En plan mode: propón actualizar vitest y vite a las versiones que eliminan las
+  vulnerabilidades críticas y altas de npm audit, en backend y frontend. Indica qué cambia en los
+  archivos de configuración, verifica que npm test, npm run build y npm audit --audit-level=high
+  pasen, y agrega a AGENTS.md esta regla: "Las dependencias deben pasar npm audit
+  --audit-level=high; no copiar versiones de MedApp con vulnerabilidades conocidas."
+  ```
+- **Resultado obtenido:** vitest 5 y jsdom 31 piden una versión mínima de Node. El plan actualizaba
+  las dependencias, pero **no agregaba** a `AGENTS.md` la versión mínima de Node que habíamos pedido.
+- **Qué se aceptó:** la actualización de vitest y vite y la regla de `npm audit`.
+- **Qué se corrigió y por qué:** se lo pedimos de nuevo:
+  ```
+  Falta lo que pedí: en AGENTS.md, sección "Stack y Arquitectura", agrega la línea "- Node.js >=
+  22.22 (exigido por vitest 5 y jsdom 31); CI y Docker deben usar Node 22.22+ o 24+." Muéstrame el
+  plan actualizado.
+  ```
+  Pero **nuestra propia línea era imprecisa**: "24+" deja pasar versiones de Node 24 anteriores a
+  la 24.15, que no sirven para jsdom 31. Revisando el plan lo dejamos exacto:
+  ```
+  1. Sí, cambia la línea a "Node.js 22.22.2+ o 24.15+ (exigido por jsdom 31 y vitest 5); CI y
+  Docker deben usar una de esas versiones."
+  2. Deja fsevents fuera de allowScripts.
+  Luego haz commit con: chore: actualizar vitest 5 y vite 8 (audit high)
+  ```
+  Si `AGENTS.md` dice una versión equivocada, el CI, Docker y las próximas sesiones de IA usan esa
+  versión equivocada.
+- **Evidencia:** commit `0fab179` "chore: actualizar vitest 5 y vite 8 (audit high)";
+  `git show 0fab179 -- AGENTS.md`.
+- **Regla agregada al contexto:** `AGENTS.md` § Stack y Arquitectura: "Node.js 22.22.2+ o 24.15+
+  (exigido por jsdom 31 y vitest 5); CI y Docker deben usar una de esas versiones."
 
-### Iteración 3 — Avisos de Semgrep en CI (S0-5) · Área: seguridad / CI
-- **Problema:** el job Semgrep falló con 13 avisos: acciones de GitHub sin fijar a SHA, 6 reglas `ajinabraham.njsscan.good.good_helmet_checks.*` y contraseñas de la semilla (`seed-data.js`) escritas en el código.
-- **Corrección:** `actions/checkout` y `actions/setup-node` fijados por SHA de 40 caracteres (`git ls-remote` del repo oficial) con un comentario `# vX.Y.Z`. Las reglas `good_*` de helmet se excluyen por ID exacto: informan que helmet **sí** está activo, no son vulnerabilidades. Las contraseñas de la semilla se leen de `SEED_TEACHER_PASSWORD` / `SEED_STUDENT_PASSWORD` y el servidor no arranca si faltan con `SEED_DEMO_DATA=true`. Los tests las generan al azar en `tests/setup.js`.
-- **Reglas nuevas:** (1) nunca escribir credenciales literales en el código, ni siquiera las de la demo ni en los tests. (2) Las acciones de terceros en CI se fijan por SHA, no por etiqueta. (3) Antes de corregir un aviso SAST se verifica si es un falso positivo; se excluye por ID exacto y con un comentario que explique por qué.
+### Iteración 3 — Avisos de Semgrep en el CI (S0-5) · Área: pipeline
+- **Fecha / autor:** 2026-12-12 / Augusto Guzman
+- **Herramienta y modo:** Claude Code — Plan → Manual
+- **Prompt usado** (el pipeline lo había generado la IA con el prompt S0-5; al subirlo, Semgrep falló):
+  ```
+  Semgrep encontró 13 avisos en el CI. Propón cómo resolverlos:
+  1) Problema real: fija actions/checkout y actions/setup-node por su SHA completo de 40 caracteres
+  (obtenido con git ls-remote del repositorio oficial), dejando un comentario con la versión, por
+  ejemplo # v7.
+  2) Falsa alarma: los 6 avisos ajinabraham.njsscan.good.good_helmet_checks.* informan que helmet SÍ
+  está activo. Exclúyelos en el comando de Semgrep con --exclude-rule, con un comentario en el YAML
+  que explique por qué.
+  3) Problema real: las contraseñas de la semilla ([contraseñas tapadas en esta bitácora]) no deben
+  estar escritas en el código. Léelas de variables de entorno (SEED_TEACHER_PASSWORD y
+  SEED_STUDENT_PASSWORD), documentadas en .env.example; si faltan y SEED_DEMO_DATA=true, el
+  servidor no debe arrancar. Las pruebas deben seguir pasando sin escribir contraseñas literales
+  en el código.
+  Plan mode: no edites todavía. Al final verifica lint, tests, audit y build, y ejecuta Semgrep
+  localmente si puedes.
+  ```
+- **Resultado obtenido:** el CI que generó la IA (commit `f0d5a1b`) usaba las acciones de GitHub por
+  etiqueta (`@v7`) y la semilla tenía las contraseñas de la demo escritas en el código. Semgrep marcó
+  13 avisos y el CI quedó en rojo.
+- **Qué se aceptó:** el plan de la IA para los tres puntos.
+- **Qué se corrigió y por qué:** separamos los avisos reales de las falsas alarmas **antes** de pedir
+  el cambio. Una etiqueta como `@v7` puede cambiar por detrás, y un SHA no. Una contraseña escrita en
+  el código queda para siempre en el historial de Git, aunque sea de la demo.
+- **Evidencia:** commit `40c7494` "fix(ci): resolver avisos de Semgrep (acciones por SHA, helmet,
+  contraseñas semilla)"; el CI vuelve a verde.
+- **Regla agregada al contexto:** `AGENTS.md` § Operación: "Las acciones de GitHub se fijan por SHA
+  (Semgrep lo exige)." y § Guardrails: "Secretos: nunca subir .env, claves ni contraseñas."
+
 ### Iteración 4 —
 ### Iteración 5 —
 ### Iteración 6 —
