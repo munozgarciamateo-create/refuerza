@@ -184,8 +184,52 @@ claves o contraseñas, en un prompt.
 - **Regla agregada al contexto:** `docs/qa-plan.md`, caso 60: "Que la mala señal no cierre la
   sesión: muestra «Sin conexión» con el botón «Reintentar»; solo una sesión vencida vuelve al inicio
   de sesión."
-### Iteración 6 —
-### Iteración 7 —
+### Iteración 6 — `trust proxy` fijo en 1 (HU-01a) · Área: pipeline / despliegue
+- **Fecha / autor:** 2026-12-15 / Julian Arduz
+- **Herramienta y modo:** Claude Code — Plan → Manual
+- **Prompt usado:** el mismo de HU-01a (iteración 4), que pedía `app.set('trust proxy', 1) para Render`.
+- **Resultado obtenido:** la IA siguió el prompt y dejó `trust proxy` **fijo en 1**.
+- **Qué se aceptó:** todo lo demás del plan.
+- **Qué se corrigió y por qué:** el error estaba en nuestro prompt. Con `trust proxy` en 1 y **sin**
+  proxy delante (en local o en Docker), cualquiera puede inventar su IP con la cabecera
+  `X-Forwarded-For` y saltarse el límite de intentos. En Render sí hay un proxy, por eso allí vale 1.
+  Prompt corregido:
+  ```
+  Todo el plan está bien, con un cambio: trust proxy no debe ser fijo. Léelo de una variable de
+  entorno TRUST_PROXY_HOPS (número entero, por defecto 0 = sin proxy, validado en config.js como las
+  otras variables). En render.yaml ponlo en 1 (Render tiene un proxy delante). En tests/setup.js
+  ponlo en 1 para que las pruebas puedan usar X-Forwarded-For. Agrega una prueba: con
+  TRUST_PROXY_HOPS = 0, cambiar X-Forwarded-For NO salta el límite de intentos. Documenta la variable
+  en .env.example (sin valor real) y en docs/operaciones.md. Lo demás, igual.
+  ```
+- **Evidencia:** `backend/src/config.js` (`resolveTrustProxyHops`), `render.yaml`, prueba en
+  `backend/tests/security.test.js`.
+- **Regla agregada al contexto:** `docs/operaciones.md`: explicación de `TRUST_PROXY_HOPS` ("nunca
+  pongas más que los proxies reales") y `.env.example`.
+
+### Iteración 7 — Semgrep `rate_limit_control` (PR #19) · Área: pipeline
+- **Fecha / autor:** 2026-12-15 / Julian Arduz
+- **Herramienta y modo:** Claude Code — Manual
+- **Prompt usado:**
+  ```
+  El job de Semgrep del CI falla por la regla
+  ajinabraham.njsscan.good.good_ratelimiting.rate_limit_control en
+  backend/src/middleware/rateLimit.js:4. Es informativa (categoría "good"): avisa que SÍ hay límite
+  de intentos, igual que las reglas good_helmet_checks que ya excluimos. Agrega en
+  .github/workflows/ci.yml un --exclude-rule con ese ID exacto, junto a los de helmet, y actualiza
+  el comentario para que explique las dos. No cambies nada más. Agrega en docs/security-plan.md, en
+  la sección de Semgrep o de controles, una línea que diga que esta regla se descartó como falso
+  positivo y por qué.
+  ```
+- **Resultado obtenido:** el PR #19 (login) quedó en rojo por Semgrep, aunque el código estaba bien.
+- **Qué se aceptó:** excluir esa regla por su ID exacto, con un comentario.
+- **Qué se corrigió y por qué:** antes de excluirla **reprodujimos** el fallo con las mismas reglas,
+  para estar seguros de que era un falso positivo y no un problema real. No apagamos Semgrep ni
+  excluimos reglas parecidas: solo esa, por su nombre exacto.
+- **Evidencia:** commit `26a637d` "ci: excluir regla informativa de Semgrep sobre rate limiting
+  (falso positivo)"; el PR #19 pasa a verde.
+- **Regla agregada al contexto:** `docs/security-plan.md` (la regla se descartó como falso positivo y
+  se excluye por ID exacto) y defecto D-01 en `docs/qa-plan.md`.
 ### Iteración 8 —
 ### Iteración 9 —
 ### Iteración 10 —
