@@ -5,8 +5,8 @@
 > al equipo: no se asume.
 >
 > **Estado:** las historias de usuario se validaron con el Informe de Design Thinking
-> (entrevistas hipotéticas a 10 estudiantes). Falta confirmar con el docente, en el Sprint 1,
-> el umbral de 60 % y el aviso "Esta práctica no afecta tu nota".
+> (entrevistas a 10 estudiantes y a un docente de Matemáticas). El docente está de acuerdo
+> con el umbral de 60 % y con que la práctica no afecte la nota.
 
 ## 1. Problema y propuesta
 
@@ -147,7 +147,7 @@ números sueltos en la lógica.**
 | `CONFLICT_EXTRA_ALLOWED_FIELDS` | `sessionId` | Únicos campos extra que puede mostrar una respuesta 409 (R-06) |
 | `SUBJECTS` | `math`, `reading`, `science` | Materias |
 
-*(Valores propuestos por el equipo; confirmarlos con docentes en las entrevistas.)*
+*(Valores propuestos por el equipo. El umbral de 60 % se consultó con un docente de Matemáticas, que está de acuerdo.)*
 
 ## 5. Reglas de negocio
 
@@ -192,8 +192,8 @@ stateDiagram-v2
 
 ## 7. Historias de usuario (Product Backlog)
 
-> Validadas con el Informe de Design Thinking (entrevistas hipotéticas a 10 estudiantes).
-> El umbral de 60 % falta confirmarlo con el docente.
+> Validadas con el Informe de Design Thinking (entrevistas a 10 estudiantes y a un docente).
+> El docente está de acuerdo con el umbral de 60 %.
 
 Prioridad MoSCoW. **Sprint 1 = HU-01, HU-02 y HU-03** (el incremento pequeño que pide el proyecto).
 

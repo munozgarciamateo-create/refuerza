@@ -9,7 +9,7 @@
 > [`dominio.md`](dominio.md); rutas en [`api.md`](api.md).
 >
 > Las historias de usuario (HU-xx) se validaron con el Informe de Design Thinking (entrevistas
-> hipotéticas a 10 estudiantes). Falta confirmar con el docente el umbral de 60 %.
+> a 10 estudiantes y a un docente). El docente está de acuerdo con el umbral de 60 %.
 
 ## 1. Nivel 1 — Contexto: quién usa Refuerza
 
