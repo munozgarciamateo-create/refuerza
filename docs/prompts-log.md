@@ -10,7 +10,7 @@ Reglas: no inventar entradas; nunca pegar datos reales de estudiantes, notas o f
 claves o contraseñas, en un prompt.
 
 > Las iteraciones 2 a 10 se redactaron con ayuda de IA a partir del historial real de Claude Code
-> (algunos prompts resumidos) y las revisó y corrigió el equipo.
+> (prompts copiados tal cual) y las revisó y corrigió el equipo.
 
 > Herramienta principal: Claude Code (equivalente a OpenCode en la guía del taller; ver
 > `GUIA-CLAUDE-CODE.md`). `AGENTS.md` = reglas del proyecto; `CLAUDE.md` lo importa con `@AGENTS.md`.
@@ -39,8 +39,21 @@ claves o contraseñas, en un prompt.
 - **Herramienta y modo:** Claude Code — Plan → Manual
 - **Prompt usado:**
   ```
-  [TAREA ATÓMICA] Propón el esqueleto ... La carpeta ../medapp es la app de referencia:
-  imita su estructura de carpetas y sus versiones de dependencias.
+  [ROL] Actúa como ingeniero full-stack senior en Node.js y Vue 3.
+  [CONTEXTO] Lee @AGENTS.md, @docs/dominio.md y @docs/api.md. La carpeta ../medapp es la
+  app de referencia: imita su estructura de carpetas y sus versiones de dependencias.
+  [TAREA ATÓMICA] Propón el esqueleto: backend/package.json (scripts dev, start, test),
+  backend/vitest.config.js, backend/src/app.js vacío que exporte app,
+  backend/src/config.js, backend/.env.example, y frontend creado con Vite + Vue 3 +
+  Pinia + Vue Router + Axios + Vitest.
+  [RESTRICCIONES]
+  - Estamos en plan mode: no crees archivos todavía.
+  - CommonJS en el backend. Sin lógica de negocio todavía. Sin dependencias que MedApp
+    no use (salvo que lo justifiques).
+  - config.js debe fallar al arrancar si falta JWT_SECRET fuera de tests (no uses un
+    secreto por defecto como MedApp).
+  [VERIFICACIÓN] Lista los archivos a crear, las dependencias con versión y cómo
+  compruebo que `npm test` corre (aunque haya 0 tests).
   ```
 - **Resultado obtenido:** esqueleto de backend y frontend con las versiones de MedApp (`vitest ^2.1.1`, `vite ^5.4.7`).
 - **Qué se aceptó:** la estructura de carpetas, los scripts y `config.js` sin secreto JWT por defecto.
@@ -125,13 +138,54 @@ claves o contraseñas, en un prompt.
 ### Iteración 4 — Límite de intentos de login (HU-01a, R-07) · Área: desarrollo
 - **Fecha / autor:** 2026-12-15 / Oscar Lopez
 - **Herramienta y modo:** Claude Code — `/tdd` en modo Plan → Manual
-- **Prompt usado** (resumido; es el prompt de HU-01a, punto 5):
+- **Prompt usado** (completo; prompt de HU-01a, punto 5):
   ```
-  /tdd HU-01a: login del backend (POST /auth/login y GET /auth/me) ...
-  5. R-07: límite de intentos en /auth/login con express-rate-limit (versión fija, revisa npm
-  audit), constantes con nombre (por ejemplo 5 intentos cada 15 minutos), respuesta 429
-  { error: "Demasiados intentos. Espera unos minutos." }, y app.set('trust proxy', 1) para Render.
-  En los tests, el límite no debe romper las otras pruebas.
+  /tdd HU-01a: login del backend (POST /auth/login y GET /auth/me) según docs/api.md
+  §Autenticación y HU-01 de docs/dominio.md.
+
+  [ROL] Ingeniero backend Node.js/Express enfocado en seguridad.
+
+  [CONTEXTO] Respeta AGENTS.md (capas route → controller → service → model, constantes
+  con nombre, Guardrails de Seguridad) y docs/security-plan.md. Ya existen
+  authenticate/authorize (middleware/auth.js), config.js (JWT_SECRET y jwtExpiresIn en
+  segundos), errors.js, validators.js, la tabla users con password_hash (bcrypt) y la
+  semilla con docentes (email) y estudiantes (username).
+
+  [TAREA ATÓMICA] Implementar SOLO el backend de HU-01:
+  1. POST /auth/login: "login" es email (docente) o username (estudiante). 200 → {
+     token, user }. 400 si faltan datos. 401 "Credenciales inválidas" con el MISMO
+     mensaje y un tiempo parecido si el usuario no existe o la contraseña falla
+     (comparar con bcrypt también contra un hash ficticio cuando no existe). El email se
+     compara en minúsculas.
+  2. JWT firmado con algorithm 'HS256', expiresIn = config.jwtExpiresIn, payload solo {
+     sub, role }.
+  3. GET /auth/me (authenticate) → { user }.
+  4. El mapeo de User en models/ es una lista blanca: nunca passwordHash (R-10).
+     Estudiante: id, role, displayName, username, courseId. Docente: id, role,
+     displayName, email.
+  5. R-07: límite de intentos en /auth/login con express-rate-limit (versión fija,
+     revisa npm audit), constantes con nombre (por ejemplo 5 intentos cada 15 minutos),
+     respuesta 429 { error: "Demasiados intentos. Espera unos minutos." }, y
+     app.set('trust proxy', 1) para Render. En los tests, el límite no debe romper las
+     otras pruebas.
+  6. Pruebas: auth.test.js (flujo normal, credenciales malas, usuario inexistente, datos
+     faltantes, email con mayúsculas, /auth/me con y sin token) y en security.test.js:
+     R-07 (el intento 6 da 429), SE-01 sobre /auth/me real (token vencido o alterado →
+     401), SE-03 sobre /auth/login real (' OR '1'='1 y <script> → 401 o 400, nunca 500)
+     y R-10 (la respuesta nunca trae passwordHash).
+
+  [RESTRICCIONES]
+  - Modo plan primero. Fase Red: muéstrame que las pruebas fallan antes de implementar.
+  - No hagas el frontend (es HU-01b). No crees registro (RN-01).
+  - Solo datos ficticios de la semilla. No leas .env, no toques docs/prompts-log.md, no
+    hagas commit ni push.
+  - Actualiza docs/api.md si el contrato cambia, docs/security-plan.md (R-07 → Hecho) y
+    la sección de dependencias de AGENTS.md si agregas express-rate-limit.
+  - Aprovecha para quitar los "borrador" que quedan en docs/arquitectura.md (~130 y
+    ~136) y docs/plan-pruebas.md.
+
+  [VERIFICACIÓN] Archivos que cambian, cuántas pruebas fallaron en Red, y al final lint
+  + tests + npm audit --audit-level=high de backend y frontend.
   ```
 - **Resultado obtenido:** en el plan, la IA preguntó cómo contar los intentos. Si se cuentan solo
   **por IP**, en un colegio todos los celulares salen por la misma IP: con 5 fallos de unos pocos
@@ -155,13 +209,51 @@ claves o contraseñas, en un prompt.
 ### Iteración 5 — Sin internet se cerraba la sesión (HU-02b) · Área: pruebas
 - **Fecha / autor:** 2026-12-15 / Oscar Lopez
 - **Herramienta y modo:** Claude Code — Plan → Manual
-- **Prompt usado** (resumido; prompt de HU-02b, pantallas del estudiante):
+- **Prompt usado** (completo; prompt de HU-02b, pantallas del estudiante):
   ```
   [ROL] Desarrollador frontend Vue 3 + Pinia, enfocado en celulares de gama baja.
-  [CONTEXTO] Respeta AGENTS.md, docs/dominio.md (HU-02, RNF-03, RNF-04) ...
-  [TAREA ATÓMICA] HU-02b, solo las pantallas del estudiante: /temas, /practica/:id y resumen ...
-  4. Un error 409 "Esta práctica ya terminó" lleva al resumen. Otros errores se muestran con un
-  mensaje simple, sin detalles técnicos.
+
+  [CONTEXTO] Respeta AGENTS.md, docs/dominio.md (HU-02, RNF-03, RNF-04) y el estilo ya
+  creado en src/styles/main.css. El backend de práctica ya existe: ver docs/api.md
+  §Temas y §Práctica (GET /topics, POST /practice-sessions, GET
+  /practice-sessions/:id/next, POST /practice-sessions/:id/answers, GET
+  /practice-sessions/:id). Mira las pantallas 2 a 5 de
+  docs/prototipo/version-mejorada.png. La sesión tiene un "total" real (puede ser menor
+  a 6). Los niveles se muestran con palabras: 1 Básico, 2 Intermedio, 3 Avanzado.
+
+  [TAREA ATÓMICA] HU-02b, solo las pantallas del estudiante:
+  1. /temas (pantalla 2): "Hola, <displayName>", "¿Qué quieres practicar?", los temas
+     agrupados por materia (Matemáticas, Lectura, Ciencias) y el aviso amarillo "Esta
+     práctica no afecta tu nota." Si POST /practice-sessions responde 409 con sessionId,
+     continúa esa sesión en vez de mostrar un error.
+  2. /practica/:id (pantallas 3 y 4): "Pregunta N de TOTAL · Nivel <palabra>", una barra
+     de progreso, el enunciado, las 4 opciones como botones grandes y "Responder"
+     (desactivado hasta elegir). Después de responder: "✓ ¡Correcto!" o "✗ No es
+     correcta", "Respuesta correcta: <letra>) <texto>", "Por qué:" con la explicación, y
+     el botón "Siguiente pregunta". Si se equivocó, agrega la nota "Ahora intenta uno
+     parecido para comprobar que entendiste." Al recargar la página, se retoma la misma
+     pregunta (GET /next devuelve la pendiente).
+  3. Resumen (pantalla 5), cuando la sesión termina: "X de TOTAL correctas", el
+     porcentaje grande, "Nivel alcanzado: <palabra>" y los botones "Seguir practicando"
+     (una sesión nueva del mismo tema) y "Volver a temas". NO inventes el texto "Te
+     costó…" del prototipo, porque el backend no lo calcula: déjalo fuera.
+  4. Un error 409 "Esta práctica ya terminó" lleva al resumen. Otros errores se muestran
+     con un mensaje simple, sin detalles técnicos.
+  5. Pruebas en frontend/tests/ con axios mockeado: la lista agrupada y el aviso, el 409
+     que continúa la sesión, que no se puede responder sin elegir, la pantalla de
+     resultado (correcto e incorrecto), el retomar al recargar y el resumen con el total
+     real (por ejemplo 5 de 5).
+
+  [RESTRICCIONES]
+  - Modo plan primero, pruebas antes que el código. Sin librerías nuevas, sin imágenes.
+  - Textos siempre con {{ }}, nunca v-html. Diseño para celular primero, texto de 16 px
+    o más, botones de 48 px o más.
+  - No toques el backend. No leas .env, no toques docs/prompts-log.md, no hagas commit
+    ni push.
+  - Actualiza docs/plan-pruebas.md con las pruebas nuevas del frontend.
+
+  [VERIFICACIÓN] Archivos que cambian; lint + tests + build del frontend; tests del
+  backend; npm audit --audit-level=high en los dos.
   ```
 - **Resultado obtenido:** el plan no tocaba la guardia del router que la IA escribió en HU-01b. Esa
   guardia llama a `/auth/me` y, si falla **por cualquier motivo**, borra el token y manda al login.
@@ -233,11 +325,56 @@ claves o contraseñas, en un prompt.
 ### Iteración 8 — "Pregunta 5 de 6" (HU-02a) · Área: pruebas
 - **Fecha / autor:** 2026-12-15 / Leandro Ayaviri
 - **Herramienta y modo:** Claude Code — `/tdd` en modo Plan → Manual
-- **Prompt usado** (resumido; prompt de HU-02a, punto 4):
+- **Prompt usado** (completo; prompt de HU-02a, punto 4):
   ```
-  /tdd HU-02a: backend de la práctica ...
-  4. POST /api/practice-sessions/:id/answers ... Al llegar a PRACTICE_SESSION_SIZE respuestas, la
-  sesión pasa a completed con needsReinforcement (RN-08).
+  /tdd HU-02a: backend de la práctica según docs/api.md (§Temas y §Práctica) y HU-02 de
+  docs/dominio.md.
+
+  [ROL] Ingeniero backend Node.js/Express enfocado en seguridad.
+
+  [CONTEXTO] Respeta AGENTS.md (capas, constantes, Guardrails) y docs/security-plan.md.
+  Ya existen el login (HU-01), authenticate/authorize, las tablas topics, exercises,
+  practice_sessions y attempts (migrations.js, con UNIQUE(session_id, exercise_id) y el
+  índice de una sola sesión en curso por estudiante) y la semilla. PRACTICE_SESSION_SIZE
+  = 6. La adaptación de nivel (RN-07) es HU-04 y NO entra aquí: en esta HU el nivel de
+  la sesión se mantiene igual de principio a fin.
+
+  [TAREA ATÓMICA] Solo el backend de HU-02:
+  1. GET /api/topics (autenticado): solo temas con al menos MIN_PUBLISHED_TO_PRACTICE
+     ejercicios publicados.
+  2. POST /api/practice-sessions (solo student): empieza una sesión en un tema. 409 con
+     sessionId si ya tiene una en curso (RN-04).
+  3. GET /api/practice-sessions/:id/next (solo student, dueño): devuelve la pregunta
+     actual (objeto Question) SIN correctOption ni explanation (R-09, RN-05). Si ya hay
+     una pregunta pendiente, devuelve la misma (no se puede saltar).
+  4. POST /api/practice-sessions/:id/answers (solo student, dueño): valida que
+     exerciseId sea la pregunta actual y que la sesión esté in_progress; guarda el
+     intento y responde si acertó, la opción correcta y la explicación. Todo dentro de
+     una transacción de better-sqlite3. Responder dos veces → 409, nunca 500 (RN-06). Al
+     llegar a PRACTICE_SESSION_SIZE respuestas, la sesión pasa a completed con
+     needsReinforcement (RN-08).
+  5. GET /api/practice-sessions/:id (estudiante dueño) y GET
+     /api/practice-sessions/mine.
+  6. R-08 (anti-IDOR): cada ruta comprueba en la base que la sesión sea del estudiante
+     del token; si no, 403. Un docente no puede responder (403).
+  7. Los modelos arman Question, Session y Attempt con listas blancas (nunca SELECT *
+     con spread).
+  8. Pruebas: unitarias de services/ e integración de cada ruta, más en
+     security.test.js: SE-02 real (un estudiante pide la sesión de otro → 403), R-09
+     (las claves correctOption y explanation NO aparecen en /next ni en GET de la sesión
+     antes de responder), responder una pregunta que no es la actual → 400 o 409, y la
+     doble respuesta simultánea → una sola gana.
+
+  [RESTRICCIONES]
+  - Modo plan primero. Fase Red: muéstrame que las pruebas fallan y detente.
+  - No hagas el frontend ni el panel del docente. Sin librerías nuevas.
+  - Solo datos ficticios. No leas .env, no toques docs/prompts-log.md, no hagas commit
+    ni push.
+  - Actualiza docs/api.md (total = 6 en los ejemplos) y docs/security-plan.md (R-08 y
+    R-09 en lo que se cubra).
+
+  [VERIFICACIÓN] Archivos que cambian, cuántas pruebas fallan en Red, y al final lint +
+  tests + npm audit --audit-level=high de backend y frontend.
   ```
 - **Resultado obtenido:** la IA usó siempre el número fijo 6 (`PRACTICE_SESSION_SIZE`) como total.
   Si un tema tenía menos de 6 ejercicios publicados, la app mostraba "Pregunta 5 de 6" y la práctica
