@@ -230,9 +230,83 @@ claves o contraseñas, en un prompt.
   (falso positivo)"; el PR #19 pasa a verde.
 - **Regla agregada al contexto:** `docs/security-plan.md` (la regla se descartó como falso positivo y
   se excluye por ID exacto) y defecto D-01 en `docs/qa-plan.md`.
-### Iteración 8 —
-### Iteración 9 —
-### Iteración 10 —
+### Iteración 8 — "Pregunta 5 de 6" (HU-02a) · Área: pruebas
+- **Fecha / autor:** 2026-12-15 / Leandro Ayaviri
+- **Herramienta y modo:** Claude Code — `/tdd` en modo Plan → Manual
+- **Prompt usado** (resumido; prompt de HU-02a, punto 4):
+  ```
+  /tdd HU-02a: backend de la práctica ...
+  4. POST /api/practice-sessions/:id/answers ... Al llegar a PRACTICE_SESSION_SIZE respuestas, la
+  sesión pasa a completed con needsReinforcement (RN-08).
+  ```
+- **Resultado obtenido:** la IA usó siempre el número fijo 6 (`PRACTICE_SESSION_SIZE`) como total.
+  Si un tema tenía menos de 6 ejercicios publicados, la app mostraba "Pregunta 5 de 6" y la práctica
+  no terminaba bien.
+- **Qué se aceptó:** el resto del plan y de las pruebas en rojo.
+- **Qué se corrigió y por qué:** el error venía de nuestro prompt, que suponía que siempre habría 6
+  preguntas. Prompt corregido:
+  ```
+  Sigue con Green, con un cambio en el punto 4: el total de la sesión debe ser el número real de
+  preguntas que el estudiante va a responder. Al crear la sesión, guarda total = mínimo entre
+  PRACTICE_SESSION_SIZE y los ejercicios publicados del tema, y úsalo en Question.total,
+  Session.total y para saber cuándo termina la sesión (RN-08). Así un tema con 5 ejercicios
+  muestra "Pregunta 5 de 5". Agrega una prueba para ese caso. Lo demás, igual.
+  ```
+- **Evidencia:** columna `total_questions` y la prueba de un tema con 5 ejercicios ("5 de 5").
+- **Regla agregada al contexto:** `docs/dominio.md` §3: "total_questions: mínimo entre
+  PRACTICE_SESSION_SIZE y los ejercicios publicados del tema al crearla; no cambia después (RN-08)".
+
+### Iteración 9 — Semgrep confundió constantes con secretos (HU-06/09) · Área: pipeline
+- **Fecha / autor:** 2026-12-15 / Leandro Ayaviri
+- **Herramienta y modo:** Claude Code — Manual
+- **Prompt usado:**
+  ```
+  Semgrep falló en el CI con esto: [pega aquí]. Corrige el problema de verdad en el código (no lo
+  excluyas salvo que sea un falso positivo claro y documentado como el de rate_limit_control). Si
+  genera contraseñas temporales, usa crypto.randomInt o crypto.randomBytes, nunca Math.random.
+  ```
+- **Resultado obtenido:** en el PR #40, Semgrep marcó como posibles secretos escritos en el código
+  dos constantes que no tenían ninguna contraseña: `TEMP_PASSWORD_ALPHABET` (las letras con las que se
+  arma la contraseña temporal) y `USERNAME_TAKEN_MESSAGE` (un mensaje de error).
+- **Qué se aceptó:** renombrarlas a `UNAMBIGUOUS_CHARACTERS` y `DUPLICATE_ACCOUNT_MESSAGE` en vez de
+  excluir la regla, porque esa regla sí sirve para encontrar secretos de verdad.
+- **Qué se corrigió y por qué:** **nuestro error:** mandamos el prompt con el marcador `[pega aquí]`
+  sin pegar la salida del CI. La IA revisó el código por su cuenta y encontró los nombres que Semgrep
+  confundía. Lección: pegar siempre la salida exacta del error.
+- **Evidencia:** commit `7bcee7b` "fix(cuentas): renombrar constantes que Semgrep confundía con
+  secretos"; el PR #40 pasa a verde.
+- **Regla agregada al contexto:** `docs/dominio.md` §4: `UNAMBIGUOUS_CHARACTERS` ("caracteres de la
+  contraseña temporal, sin los que se confunden al copiarla a mano").
+
+### Iteración 10 — Tres sesiones de IA en paralelo (Sprint 2) · Área: desarrollo
+- **Fecha / autor:** 2026-12-15 / Leandro Ayaviri
+- **Herramienta y modo:** Claude Code — 3 sesiones a la vez, cada una en su carpeta (`git worktree`)
+  y su rama: HU-04, HU-08 y HU-06/09.
+- **Prompt usado** (al unir la HU-08 después de la HU-04):
+  ```
+  Trae los cambios de main con git fetch origin y git merge origin/main. Hay un conflicto en
+  docs/plan-pruebas.md: conserva los casos de las dos historias (HU-04 y HU-08) y renumera si hace
+  falta. Después corre todos los tests de backend y frontend y haz el commit.
+  ```
+  y al unir HU-06/09:
+  ```
+  Trae los cambios de main con git fetch origin y git merge origin/main. Hay conflicto en
+  backend/src/routes/course.routes.js y quizá en docs: conserva las rutas y casos de las tres
+  historias (HU-04, HU-08 y HU-06/09). Después corre todos los tests de backend y frontend y haz
+  el commit.
+  ```
+- **Resultado obtenido:** cada sesión trabajó bien sola, pero ninguna sabía de las otras. Las tres
+  tocaron los mismos archivos (`plan-pruebas.md`, `course.routes.js`, `api.md`, `constants.js`) y
+  los PR #39 y #40 quedaron con conflictos en GitHub.
+- **Qué se aceptó:** que la IA resolviera los conflictos conservando lo de todas las historias,
+  con todas las pruebas en verde antes del commit.
+- **Qué se corrigió y por qué:** **nuestro error:** subimos las ramas sin traer antes lo que ya se
+  había unido a main. Desde ahí unimos **de a uno**: merge de una rama, y recién después la
+  siguiente trae main, resuelve y corre todas las pruebas.
+- **Evidencia:** commits `aaa140b` y `533cee3` (merge de main en cada rama); PR #39 y #40 en verde.
+- **Regla agregada al contexto:** `AGENTS.md` § Comandos del Equipo: "Si se trabaja con varias
+  sesiones de IA a la vez, cada una va en su rama; se unen a main de a una, y antes de subir una
+  rama se trae main (git merge origin/main) y se corren todas las pruebas."
 
 ## Errores típicos a vigilar (para revisar cada respuesta)
 - SQL dentro de `controllers/` o validación de negocio en `routes/`.
