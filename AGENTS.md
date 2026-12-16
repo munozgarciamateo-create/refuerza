@@ -50,6 +50,7 @@ Basado en la arquitectura de MedApp.
 ## Comandos del Equipo
 - `/tdd <requisito>`: ciclo Red-Green-Refactor (`.claude/commands/tdd.md`).
 - `/audit-sec`: auditoría OWASP API Top 10 sin editar archivos (`.claude/commands/audit-sec.md`).
+- Si se trabaja con varias sesiones de IA a la vez, cada una va en su rama; se unen a main de a una, y antes de subir una rama se trae main (`git merge origin/main`) y se corren todas las pruebas.
 
 ## Comandos de Verificación
 - Lint: `cd backend && npm run lint` y `cd frontend && npm run lint`
