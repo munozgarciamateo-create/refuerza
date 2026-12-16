@@ -122,8 +122,68 @@ claves o contraseñas, en un prompt.
 - **Regla agregada al contexto:** `AGENTS.md` § Operación: "Las acciones de GitHub se fijan por SHA
   (Semgrep lo exige)." y § Guardrails: "Secretos: nunca subir .env, claves ni contraseñas."
 
-### Iteración 4 —
-### Iteración 5 —
+### Iteración 4 — Límite de intentos de login (HU-01a, R-07) · Área: desarrollo
+- **Fecha / autor:** 2026-12-15 / Oscar Lopez
+- **Herramienta y modo:** Claude Code — `/tdd` en modo Plan → Manual
+- **Prompt usado** (resumido; es el prompt de HU-01a, punto 5):
+  ```
+  /tdd HU-01a: login del backend (POST /auth/login y GET /auth/me) ...
+  5. R-07: límite de intentos en /auth/login con express-rate-limit (versión fija, revisa npm
+  audit), constantes con nombre (por ejemplo 5 intentos cada 15 minutos), respuesta 429
+  { error: "Demasiados intentos. Espera unos minutos." }, y app.set('trust proxy', 1) para Render.
+  En los tests, el límite no debe romper las otras pruebas.
+  ```
+- **Resultado obtenido:** en el plan, la IA preguntó cómo contar los intentos. Si se cuentan solo
+  **por IP**, en un colegio todos los celulares salen por la misma IP: con 5 fallos de unos pocos
+  estudiantes, **toda el aula** quedaría sin poder entrar.
+- **Qué se aceptó:** contar solo los intentos fallidos y por IP + cuenta.
+- **Qué se corrigió y por qué:** nuestro prompt pedía un solo límite y no pensaba en el aula. Con
+  solo IP + cuenta, alguien podría probar contraseñas en muchas cuentas distintas. Respondimos:
+  ```
+  Opción 1 (IP + login normalizado, solo fallos: 5 fallos cada 15 min) MÁS un segundo límite por IP,
+  solo fallos, más amplio (por ejemplo 50 fallos cada 15 min), para que nadie pueda probar
+  contraseñas en muchas cuentas distintas desde el mismo lugar. Las dos cifras como constantes con
+  nombre. Pruebas: el 6.º fallo a la misma cuenta da 429; y muchos fallos a cuentas distintas desde
+  la misma IP también terminan en 429; y un login correcto no cuenta como fallo.
+  ```
+- **Evidencia:** `backend/src/middleware/rateLimit.js`, pruebas R-07 en `backend/tests/security.test.js`,
+  commit "feat(auth): login y /auth/me con límite de intentos (HU-01a, R-07)".
+- **Regla agregada al contexto:** `docs/api.md` § Autenticación: "como máximo 5 por cuenta desde una
+  misma IP (MAX_FAILED_LOGINS_PER_ACCOUNT) y 50 por IP sumando todas las cuentas
+  (MAX_FAILED_LOGINS_PER_IP)".
+
+### Iteración 5 — Sin internet se cerraba la sesión (HU-02b) · Área: pruebas
+- **Fecha / autor:** 2026-12-15 / Oscar Lopez
+- **Herramienta y modo:** Claude Code — Plan → Manual
+- **Prompt usado** (resumido; prompt de HU-02b, pantallas del estudiante):
+  ```
+  [ROL] Desarrollador frontend Vue 3 + Pinia, enfocado en celulares de gama baja.
+  [CONTEXTO] Respeta AGENTS.md, docs/dominio.md (HU-02, RNF-03, RNF-04) ...
+  [TAREA ATÓMICA] HU-02b, solo las pantallas del estudiante: /temas, /practica/:id y resumen ...
+  4. Un error 409 "Esta práctica ya terminó" lleva al resumen. Otros errores se muestran con un
+  mensaje simple, sin detalles técnicos.
+  ```
+- **Resultado obtenido:** el plan no tocaba la guardia del router que la IA escribió en HU-01b. Esa
+  guardia llama a `/auth/me` y, si falla **por cualquier motivo**, borra el token y manda al login.
+  Con mala señal, el estudiante perdía la sesión en medio de la práctica.
+- **Qué se aceptó:** el resto del plan de pantallas.
+- **Qué se corrigió y por qué:** el error de red no es lo mismo que una sesión vencida, y nuestros
+  usuarios tienen pocos megas y mala señal (RNF-03, Design Thinking). Prompt corregido:
+  ```
+  El plan está bien, con dos agregados:
+  1. Arregla la guardia del router: solo cierra la sesión si /auth/me responde 401. Si falla por
+  falta de internet o un error del servidor, NO borres el token: muestra "Sin conexión. Revisa tu
+  internet e intenta de nuevo." con un botón "Reintentar". Agrega pruebas: 401 → login; error de
+  red → se queda con el token y muestra el mensaje. Motivo: los estudiantes tienen pocos megas y
+  mala señal (RNF-03, Informe de Design Thinking).
+  2. Sí actualiza en docs/plan-pruebas.md los casos 25 a 37 que ya están hechos con HU-01 y HU-02a.
+  Lo demás, igual.
+  ```
+- **Evidencia:** `frontend/tests/router.test.js` (401 → login; error de red → mensaje y token
+  intacto). Probado a mano en el celular con modo avión.
+- **Regla agregada al contexto:** `docs/qa-plan.md`, caso 60: "Que la mala señal no cierre la
+  sesión: muestra «Sin conexión» con el botón «Reintentar»; solo una sesión vencida vuelve al inicio
+  de sesión."
 ### Iteración 6 —
 ### Iteración 7 —
 ### Iteración 8 —
