@@ -60,14 +60,14 @@ El mapa de los documentos, y cómo correr la app y las pruebas, están en el [`R
 | CI con lint, pruebas, `npm audit`, build y Semgrep | ✅ |
 | Despliegue automático en Render, solo si el CI de `main` pasa | ✅ |
 | Docker Compose e imagen en GHCR | ✅ |
-| Ensayo de rollback | Etiquetas `v1.0.0` y `v1.1.0` creadas. No hay registro de un ensayo |
+| Ensayo de rollback | Etiquetas `v1.0.0` y `v1.1.0` creadas. Probado: 8,3 s con Docker y 15,7 s en Render |
 | Pruebas | ✅ 661 del servidor y 202 de las pantallas pasan (detalle en [`qa-plan.md`](qa-plan.md) §13) |
 | Riesgos de seguridad | ✅ De 14 riesgos, 13 están en Hecho y 1 aceptado, R-04 ([`security-plan.md`](security-plan.md)) |
 
 ## 5. Lo que falta
 
 1. **Pruebas:** los casos 42 y 50 del plan de pruebas, y registrar las pruebas a mano (celular, teclado e internet lento).
-2. **Rollback:** está documentado en [`operaciones.md`](operaciones.md); no hay registro de un ensayo.
+2. **Rollback:** está documentado en [`operaciones.md`](operaciones.md); ya lo probamos: 8,3 s con Docker y 15,7 s en Render.
 3. **Demo:** hacer las prácticas de ejemplo después del último deploy ([`operaciones.md`](operaciones.md)).
 4. **HU-07**, si queda tiempo.
 

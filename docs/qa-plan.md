@@ -484,7 +484,7 @@ Corridos el **2026-12-15** en una computadora del equipo, sobre el código del c
 | Revisión | Resultado |
 |----------|-----------|
 | Pruebas del servidor | 661 de 661 pasan (20 archivos) |
-| Pruebas de las pantallas | 196 de 196 pasan (17 archivos) |
+| Pruebas de las pantallas | 202 de 202 pasan (17 archivos) |
 | Lint del servidor y de las pantallas | Sin errores |
 | Armado de las pantallas (`npm run build`) | Correcto |
 | Revisión de paquetes (`npm audit --audit-level=high`) | Nada alto ni crítico. Quedan avisos moderados: 2 en `backend/` y 5 en `frontend/` |
